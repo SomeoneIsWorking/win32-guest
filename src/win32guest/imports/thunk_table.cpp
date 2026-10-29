@@ -14,7 +14,7 @@ constexpr std::uint8_t kInt3 = 0xcc;
 
 ThunkTable::ThunkTable(memory::AddressSpace &space, const Catalog &catalog) : catalog_(catalog) {
   const std::uint32_t bytes = kCapacity * kStride;
-  const auto base = space.commit_anywhere(bytes);
+  const auto base = space.commit_top_down(bytes);
   if (!base) {
     throw std::runtime_error("no guest room for the import thunk range");
   }
@@ -51,7 +51,7 @@ void ThunkTable::report() const {
   std::map<std::string, std::vector<const Thunk *>> missing;
   std::size_t implemented = 0;
   for (const Thunk &thunk : thunks_) {
-    if (thunk.handler == nullptr) {
+    if (thunk.service == nullptr) {
       missing[thunk.dll].push_back(&thunk);
     } else {
       ++implemented;
@@ -64,8 +64,7 @@ void ThunkTable::report() const {
     }
     lucent::warn("imports", "unimplemented {} {} imports:{}", thunks.size(), dll, symbols);
   }
-  lucent::info(
-      "imports", "{} imports bound to host thunks, {} implemented", thunks_.size(), implemented);
+  lucent::info("imports", "{} imports bound to host thunks, {} implemented", thunks_.size(), implemented);
 }
 
 } // namespace win32guest::imports

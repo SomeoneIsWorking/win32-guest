@@ -13,17 +13,22 @@ namespace win32guest::abi {
 // reads throw std::runtime_error when the guest stack or a pointed-to string is unmapped.
 class GuestCall {
 public:
-  GuestCall(X86pCpu &cpu, const memory::AddressSpace &memory) : cpu_(cpu), memory_(memory) {
-  }
+  GuestCall(X86pCpu &cpu, const memory::AddressSpace &memory) : cpu_(cpu), memory_(memory) {}
 
   [[nodiscard]] std::uint32_t arg(unsigned index) const;
   // The NUL-terminated narrow string argument `index` points at.
   [[nodiscard]] std::string string_arg(unsigned index) const;
+  [[nodiscard]] std::u16string wide_string_arg(unsigned index) const;
   [[nodiscard]] std::uint32_t return_address() const;
 
-  // Return to the caller with EAX set; __stdcall also pops its `argument_count` arguments.
-  void ret_stdcall(std::uint32_t eax, unsigned argument_count);
-  void ret_cdecl(std::uint32_t eax);
+  // The calling thread's GetLastError value, kept in its TEB as Windows does.
+  void set_last_error(std::uint32_t code) const;
+  [[nodiscard]] std::uint32_t last_error() const;
+  // The calling thread's id, from its TEB.
+  [[nodiscard]] std::uint32_t thread_id() const;
+
+  // The value the service returns in EAX; the thread returns to the caller after the service.
+  void ret(std::uint32_t eax);
 
   [[nodiscard]] X86pCpu &cpu() {
     return cpu_;

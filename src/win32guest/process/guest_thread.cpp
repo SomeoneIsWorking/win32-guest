@@ -8,6 +8,7 @@
 #include <array>
 #include <format>
 #include <stdexcept>
+#include <utility>
 
 namespace win32guest::process {
 namespace {
@@ -27,13 +28,16 @@ constexpr std::uint32_t kTebProcessId = 0x20;
 constexpr std::uint32_t kTebThreadId = 0x24;
 constexpr std::uint32_t kTebPeb = 0x30;
 constexpr std::uint32_t kEndOfExceptionChain = 0xffffffff;
+// The FPU state Windows starts an x86 thread with: 53-bit x87 precision, every exception masked.
+constexpr std::uint16_t kThreadX87Control = 0x027f;
+constexpr std::uint32_t kThreadMxcsr = 0x1f80;
 
 } // namespace
 
 GuestThread::GuestThread(Process &process, std::uint32_t thread_id) : process_(process), thunks_(process.thunks()) {
   memory::AddressSpace &space = process.memory();
-  const auto stack = space.commit_anywhere(kStackBytes);
-  const auto teb = space.commit_anywhere(memory::kPageSize);
+  const auto stack = space.commit_top_down(kStackBytes);
+  const auto teb = space.commit_top_down(memory::kPageSize);
   if (!stack || !teb) {
     throw std::runtime_error("no guest room for a thread stack and TEB");
   }
@@ -53,6 +57,9 @@ GuestThread::GuestThread(Process &process, std::uint32_t thread_id) : process_(p
       throw std::runtime_error("cannot write the TEB");
     }
   }
+  x86p_cpu_reset(&cpu_);
+  cpu_.x87.control = kThreadX87Control;
+  cpu_.mxcsr = kThreadMxcsr;
   cpu_.seg[kX86pSegFs] = kTebSelector;
   cpu_.fs_base = teb_;
   cpu_.reg[kX86pEsp] = stack_top_;
@@ -96,15 +103,18 @@ X86pJitDispatchResult GuestThread::service(X86pCpu &cpu) {
     if (thunk == nullptr) {
       throw std::runtime_error(std::format("jump into the thunk range at {:#010x}", cpu.eip));
     }
-    if (thunk->handler == nullptr) {
+    if (thunk->service == nullptr) {
       throw std::runtime_error(std::format(
           "unimplemented import {}!{} called from {:#010x}", thunk->dll, thunk->symbol, call.return_address()));
     }
-    lucent::debug(calls_channel_, "{}!{} from {:#010x}", thunk->dll, thunk->symbol, call.return_address());
+    const std::uint32_t return_address = call.return_address();
+    lucent::debug(calls_channel_, "{}!{} from {:#010x}", thunk->dll, thunk->symbol, return_address);
     ++thunk->calls;
-    thunk->handler(call, process_);
+    thunk->service->handler(call, process_);
+    cpu.eip = return_address;
+    cpu.reg[kX86pEsp] += 4 + std::uint32_t{thunk->service->stdcall_arguments} * 4;
   } catch (const std::exception &failure) {
-    stop_reason_ = thunk == nullptr || thunk->handler == nullptr
+    stop_reason_ = thunk == nullptr || thunk->service == nullptr
                        ? failure.what()
                        : std::format("{}!{}: {}", thunk->dll, thunk->symbol, failure.what());
     return kX86pDispatchUnwind;
@@ -114,7 +124,7 @@ X86pJitDispatchResult GuestThread::service(X86pCpu &cpu) {
 
 std::uint32_t GuestThread::call(std::uint32_t address, std::span<const std::uint32_t> args) {
   memory::AddressSpace &space = process_.memory();
-  const std::uint32_t saved_esp = cpu_.reg[kX86pEsp];
+  const X86pCpu caller = cpu_;
   for (auto arg = args.rbegin(); arg != args.rend(); ++arg) {
     cpu_.reg[kX86pEsp] -= 4;
     if (!space.write32(cpu_.reg[kX86pEsp], *arg)) {
@@ -128,7 +138,8 @@ std::uint32_t GuestThread::call(std::uint32_t address, std::span<const std::uint
   cpu_.eip = address;
   for (;;) {
     char reason[256] = {};
-    const X86pJitRunStatus status = x86p_jit_engine_run(engine_.get(), &cpu_, this, kStepsPerRun, reason, sizeof reason);
+    const X86pJitRunStatus status =
+        x86p_jit_engine_run(engine_.get(), &cpu_, this, kStepsPerRun, reason, sizeof reason);
     if (status == kX86pRunBudget) {
       continue;
     }
@@ -137,14 +148,14 @@ std::uint32_t GuestThread::call(std::uint32_t address, std::span<const std::uint
           std::format("guest stopped at {:#010x}: {} {}", cpu_.eip, x86p_jit_run_status_name(status), reason));
     }
     if (!stop_reason_.empty()) {
-      throw std::runtime_error(std::move(stop_reason_));
+      throw std::runtime_error(std::exchange(stop_reason_, {}));
     }
     if (process_.exit_requested() || cpu_.eip == thunks_.return_address()) {
       break;
     }
   }
   const std::uint32_t result = cpu_.reg[kX86pEax];
-  cpu_.reg[kX86pEsp] = saved_esp;
+  cpu_ = caller;
   return result;
 }
 

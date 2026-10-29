@@ -1,9 +1,34 @@
 #include "win32guest/services/standard_catalog.hpp"
 
+#include "win32guest/services/kernel32_debug.hpp"
+#include "win32guest/services/kernel32_environment.hpp"
+#include "win32guest/services/kernel32_file.hpp"
+#include "win32guest/services/kernel32_handles.hpp"
+#include "win32guest/services/kernel32_heap.hpp"
+#include "win32guest/services/kernel32_paths.hpp"
+#include "win32guest/services/kernel32_process.hpp"
+#include "win32guest/services/kernel32_sync.hpp"
+#include "win32guest/services/kernel32_sync_objects.hpp"
+#include "win32guest/services/kernel32_text.hpp"
+#include "win32guest/services/kernel32_time.hpp"
+#include "win32guest/services/user32_input.hpp"
+
 namespace win32guest::services {
 
 imports::Catalog standard_catalog() {
   imports::Catalog catalog;
+  catalog.add(kernel32_debug());
+  catalog.add(kernel32_environment());
+  catalog.add(kernel32_file());
+  catalog.add(kernel32_handles());
+  catalog.add(kernel32_heap());
+  catalog.add(kernel32_paths());
+  catalog.add(kernel32_process());
+  catalog.add(kernel32_sync());
+  catalog.add(kernel32_sync_objects());
+  catalog.add(kernel32_text());
+  catalog.add(kernel32_time());
+  catalog.add(user32_input());
   return catalog;
 }
 

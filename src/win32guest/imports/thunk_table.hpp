@@ -13,7 +13,7 @@ namespace win32guest::imports {
 struct Thunk {
   std::string dll;
   std::string symbol;
-  Handler handler = nullptr; // null: bound, but no host service implements it
+  const Service *service = nullptr; // null: bound, but no host service implements it
   std::uint64_t calls = 0;
 };
 
@@ -26,6 +26,9 @@ public:
 
   // The thunk address for an import, made on first use; the same import always gets the same one.
   std::uint32_t bind(ImportName name);
+  [[nodiscard]] const Catalog &catalog() const {
+    return catalog_;
+  }
 
   [[nodiscard]] bool contains(std::uint32_t address) const {
     return address >= base_ && address < base_ + kCapacity * kStride;

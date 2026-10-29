@@ -18,7 +18,8 @@ int collect(const X86pPeImport *import, void *user) {
 } // namespace
 
 MappedImage::MappedImage(const ImageFile &file, memory::AddressSpace &space)
-    : memory_(space.memory()), name_(file.path().filename().string()), headers_(file.headers()) {
+    : memory_(space.memory()), name_(file.path().filename().string()), host_path_(file.path()),
+      headers_(file.headers()) {
   if (space.commit(headers_.image_base, headers_.size_of_image)) {
     base_ = headers_.image_base;
   } else if (auto placed = space.commit_anywhere(headers_.size_of_image)) {

@@ -1,0 +1,12 @@
+# Project state
+
+| Capability | State | Evidence |
+|---|---|---|
+| PE loading, import binding, forwarders, DllMain order | verified | Borderlands 2 retail: every guest DLL attaches |
+| Run-time LoadLibrary with nested DllMain | verified | bifrost.dll loads d3dx9_43.dll from its DllMain |
+| Heaps, TLS, critical sections, interlocked, SList | partial | single guest thread only |
+| Events, mutexes, semaphores, waits | partial | single guest thread: an unsatisfiable infinite wait throws |
+| Time, environment, paths, code pages, version, modules | partial | what the Borderlands 2 boot has reached |
+| Files, VirtualAlloc, threads, USER32 windows, GDI, D3D9, audio, input | missing | — |
+
+Current focus: whatever the consuming port's boot reaches next.

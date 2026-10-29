@@ -1,9 +1,10 @@
 #pragma once
 
-#include "win32guest/memory/address_space.hpp"
 #include "win32guest/image/image_file.hpp"
+#include "win32guest/memory/address_space.hpp"
 
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -34,6 +35,9 @@ public:
   [[nodiscard]] const std::string &name() const {
     return name_;
   }
+  [[nodiscard]] const std::filesystem::path &host_path() const {
+    return host_path_;
+  }
   [[nodiscard]] std::uint32_t base() const {
     return base_;
   }
@@ -59,6 +63,7 @@ private:
 
   const X86pMem &memory_;
   std::string name_;
+  std::filesystem::path host_path_;
   X86pPeHeaders headers_;
   std::uint32_t base_ = 0;
   std::vector<Import> imports_;

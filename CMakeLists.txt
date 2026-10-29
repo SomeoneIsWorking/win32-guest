@@ -24,16 +24,41 @@ endif()
 
 add_library(win32guest STATIC
   src/win32guest/abi/guest_call.cpp
+  src/win32guest/files/guest_path.cpp
+  src/win32guest/files/path_map.cpp
   src/win32guest/image/image_file.cpp
   src/win32guest/image/mapped_image.cpp
   src/win32guest/image/module_name.cpp
   src/win32guest/imports/catalog.cpp
   src/win32guest/imports/thunk_table.cpp
+  src/win32guest/kernel/dispatcher.cpp
+  src/win32guest/kernel/handle_table.cpp
+  src/win32guest/kernel/object_namespace.cpp
+  src/win32guest/kernel/sync_objects.cpp
   src/win32guest/loader/module_loader.cpp
   src/win32guest/memory/address_space.cpp
+  src/win32guest/memory/guest_heaps.cpp
+  src/win32guest/process/environment.cpp
   src/win32guest/process/guest_thread.cpp
   src/win32guest/process/process.cpp
+  src/win32guest/process/tls_indices.cpp
+  src/win32guest/services/guest_buffers.cpp
+  src/win32guest/services/kernel32_debug.cpp
+  src/win32guest/services/kernel32_environment.cpp
+  src/win32guest/services/kernel32_file.cpp
+  src/win32guest/services/kernel32_handles.cpp
+  src/win32guest/services/kernel32_heap.cpp
+  src/win32guest/services/kernel32_paths.cpp
+  src/win32guest/services/kernel32_process.cpp
+  src/win32guest/services/kernel32_sync.cpp
+  src/win32guest/services/kernel32_sync_objects.cpp
+  src/win32guest/services/kernel32_text.cpp
+  src/win32guest/services/kernel32_time.cpp
   src/win32guest/services/standard_catalog.cpp
+  src/win32guest/services/user32_input.cpp
+  src/win32guest/text/code_page.cpp
+  src/win32guest/time/calendar.cpp
+  src/win32guest/time/guest_clock.cpp
 )
 add_library(win32guest::win32guest ALIAS win32guest)
 target_include_directories(win32guest PUBLIC src)

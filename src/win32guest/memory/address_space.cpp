@@ -93,6 +93,22 @@ std::optional<std::uint32_t> AddressSpace::commit_anywhere(std::uint32_t size) {
   return std::nullopt;
 }
 
+std::optional<std::uint32_t> AddressSpace::commit_top_down(std::uint32_t size) {
+  const std::uint64_t pages = end_page(0, size);
+  std::uint64_t run = 0;
+  for (std::uint64_t page = first_page(kUserTop); page-- > 0;) {
+    run = committed_pages_[page] ? 0 : run + 1;
+    if (run == pages) {
+      const auto base = static_cast<std::uint32_t>(page * kPageSize);
+      if (commit(base, size)) {
+        return base;
+      }
+      return std::nullopt;
+    }
+  }
+  return std::nullopt;
+}
+
 bool AddressSpace::write(std::uint32_t address, std::span<const std::uint8_t> bytes) const {
   if (bytes.empty()) {
     return true;
@@ -121,9 +137,14 @@ std::optional<std::uint32_t> AddressSpace::read32(std::uint32_t address) const {
   return value;
 }
 
-std::optional<std::string> AddressSpace::read_string(std::uint32_t address, std::uint32_t limit) const {
+bool AddressSpace::zero(GuestRange range) const {
+  const std::vector<std::uint8_t> zeros(range.size, 0);
+  return write(range.address, zeros);
+}
+
+std::optional<std::string> AddressSpace::read_string(std::uint32_t address) const {
   std::string text;
-  for (std::uint32_t i = 0; i < limit; ++i) {
+  for (std::uint32_t i = 0; i < kStringLimit; ++i) {
     std::uint32_t byte = 0;
     if (!committed(address + i, 1) || x86p_mem_read(&memory_, address + i, 1, &byte) != 1) {
       return std::nullopt;
@@ -136,8 +157,28 @@ std::optional<std::string> AddressSpace::read_string(std::uint32_t address, std:
   return std::nullopt;
 }
 
+std::optional<std::u16string> AddressSpace::read_wide_string(std::uint32_t address) const {
+  std::u16string text;
+  for (std::uint32_t i = 0; i < kStringLimit; ++i) {
+    std::uint32_t unit = 0;
+    if (!committed(address + i * 2, 2) || x86p_mem_read(&memory_, address + i * 2, 2, &unit) != 1) {
+      return std::nullopt;
+    }
+    if (unit == 0) {
+      return text;
+    }
+    text.push_back(static_cast<char16_t>(unit));
+  }
+  return std::nullopt;
+}
+
 bool AddressSpace::write32(std::uint32_t address, std::uint32_t value) const {
   return committed(address, 4) && x86p_mem_write(&memory_, address, 4, value) == 1;
+}
+
+bool AddressSpace::write64(std::uint32_t address, std::uint64_t value) const {
+  return write32(address, static_cast<std::uint32_t>(value)) &&
+         write32(address + 4, static_cast<std::uint32_t>(value >> 32));
 }
 
 } // namespace win32guest::memory

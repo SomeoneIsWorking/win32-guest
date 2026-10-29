@@ -2,6 +2,7 @@
 
 #include "win32guest/abi/guest_call.hpp"
 
+#include <cstdint>
 #include <map>
 #include <span>
 #include <string>
@@ -25,8 +26,12 @@ struct ImportName {
 std::string import_key(ImportName name);
 
 struct Service {
+  // `stdcall_arguments` dwords are popped on return; 0 for a function with none, or for __cdecl.
+  constexpr Service(ImportName name, Handler handler, std::uint8_t stdcall_arguments)
+      : name(name), handler(handler), stdcall_arguments(stdcall_arguments) {}
   ImportName name;
   Handler handler;
+  std::uint8_t stdcall_arguments;
 };
 
 // Every host service a process can bind imports to, keyed by module and symbol.
@@ -34,10 +39,13 @@ class Catalog {
 public:
   // Throws std::logic_error when a module and symbol are registered twice.
   void add(std::span<const Service> services);
-  [[nodiscard]] Handler find(ImportName name) const;
+  // The service for an import; null when none is registered.
+  [[nodiscard]] const Service *find(ImportName name) const;
+  // Whether any service of the module is registered.
+  [[nodiscard]] bool provides(std::string_view dll) const;
 
 private:
-  std::map<std::string, Handler, std::less<>> handlers_;
+  std::map<std::string, Service, std::less<>> services_;
 };
 
 } // namespace win32guest::imports
