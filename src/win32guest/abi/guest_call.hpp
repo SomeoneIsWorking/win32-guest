@@ -1,0 +1,40 @@
+#pragma once
+
+#include "win32guest/memory/address_space.hpp"
+
+#include "cpu.h"
+
+#include <cstdint>
+#include <string>
+
+namespace win32guest::abi {
+
+// One guest call into a host service, entered with ESP on the caller's return address. Argument
+// reads throw std::runtime_error when the guest stack or a pointed-to string is unmapped.
+class GuestCall {
+public:
+  GuestCall(X86pCpu &cpu, const memory::AddressSpace &memory) : cpu_(cpu), memory_(memory) {
+  }
+
+  [[nodiscard]] std::uint32_t arg(unsigned index) const;
+  // The NUL-terminated narrow string argument `index` points at.
+  [[nodiscard]] std::string string_arg(unsigned index) const;
+  [[nodiscard]] std::uint32_t return_address() const;
+
+  // Return to the caller with EAX set; __stdcall also pops its `argument_count` arguments.
+  void ret_stdcall(std::uint32_t eax, unsigned argument_count);
+  void ret_cdecl(std::uint32_t eax);
+
+  [[nodiscard]] X86pCpu &cpu() {
+    return cpu_;
+  }
+  [[nodiscard]] const memory::AddressSpace &memory() const {
+    return memory_;
+  }
+
+private:
+  X86pCpu &cpu_;
+  const memory::AddressSpace &memory_;
+};
+
+} // namespace win32guest::abi

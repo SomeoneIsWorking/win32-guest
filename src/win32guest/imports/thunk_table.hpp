@@ -1,0 +1,52 @@
+#pragma once
+
+#include "win32guest/imports/catalog.hpp"
+#include "win32guest/memory/address_space.hpp"
+
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace win32guest::imports {
+
+struct Thunk {
+  std::string dll;
+  std::string symbol;
+  Handler handler = nullptr; // null: bound, but no host service implements it
+  std::uint64_t calls = 0;
+};
+
+// The guest range whose addresses stand for host code: one address per bound import, plus the
+// return address a host-initiated guest call comes back to. The bytes there are INT3, so a thunk the
+// JIT ever executes traps instead of running whatever follows.
+class ThunkTable {
+public:
+  ThunkTable(memory::AddressSpace &space, const Catalog &catalog);
+
+  // The thunk address for an import, made on first use; the same import always gets the same one.
+  std::uint32_t bind(ImportName name);
+
+  [[nodiscard]] bool contains(std::uint32_t address) const {
+    return address >= base_ && address < base_ + kCapacity * kStride;
+  }
+  [[nodiscard]] std::uint32_t return_address() const {
+    return base_;
+  }
+  // The import a thunk address stands for; null for the return address and unbound slots.
+  [[nodiscard]] Thunk *at(std::uint32_t address);
+
+  // Run end: one line per module of imports bound with no host service, then the totals.
+  void report() const;
+
+private:
+  static constexpr std::uint32_t kStride = 4;
+  static constexpr std::uint32_t kCapacity = 0x10000;
+
+  const Catalog &catalog_;
+  std::uint32_t base_ = 0;
+  std::vector<Thunk> thunks_; // thunks_[i] lives at base_ + (i + 1) * kStride
+  std::unordered_map<std::string, std::uint32_t> by_key_;
+};
+
+} // namespace win32guest::imports

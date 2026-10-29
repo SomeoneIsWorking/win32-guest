@@ -1,0 +1,41 @@
+cmake_minimum_required(VERSION 3.24)
+project(win32guest LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# A consumer that already builds x86port and Lucent provides their targets; a standalone build
+# names the checkouts.
+if(NOT TARGET x86port_runtime)
+  set(WIN32GUEST_X86PORT_DIR "" CACHE PATH "x86port checkout")
+  if(NOT WIN32GUEST_X86PORT_DIR)
+    message(FATAL_ERROR "set -DWIN32GUEST_X86PORT_DIR=<x86port> (and x86port's X86PORT_JITCOMMON_DIR)")
+  endif()
+  add_subdirectory("${WIN32GUEST_X86PORT_DIR}" "${CMAKE_BINARY_DIR}/x86port" EXCLUDE_FROM_ALL)
+endif()
+if(NOT TARGET lucent::lucent)
+  set(WIN32GUEST_LUCENT_DIR "" CACHE PATH "Lucent checkout")
+  if(NOT WIN32GUEST_LUCENT_DIR)
+    message(FATAL_ERROR "set -DWIN32GUEST_LUCENT_DIR=<lucent>")
+  endif()
+  add_subdirectory("${WIN32GUEST_LUCENT_DIR}" "${CMAKE_BINARY_DIR}/lucent" EXCLUDE_FROM_ALL)
+endif()
+
+add_library(win32guest STATIC
+  src/win32guest/abi/guest_call.cpp
+  src/win32guest/image/image_file.cpp
+  src/win32guest/image/mapped_image.cpp
+  src/win32guest/image/module_name.cpp
+  src/win32guest/imports/catalog.cpp
+  src/win32guest/imports/thunk_table.cpp
+  src/win32guest/loader/module_loader.cpp
+  src/win32guest/memory/address_space.cpp
+  src/win32guest/process/guest_thread.cpp
+  src/win32guest/process/process.cpp
+  src/win32guest/services/standard_catalog.cpp
+)
+add_library(win32guest::win32guest ALIAS win32guest)
+target_include_directories(win32guest PUBLIC src)
+target_link_libraries(win32guest PUBLIC x86port_runtime lucent::lucent)
+target_compile_options(win32guest PRIVATE -Wall -Wextra -Werror)
