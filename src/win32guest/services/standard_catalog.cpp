@@ -5,20 +5,24 @@
 #include "win32guest/services/kernel32_environment.hpp"
 #include "win32guest/services/kernel32_exceptions.hpp"
 #include "win32guest/services/kernel32_file.hpp"
+#include "win32guest/services/kernel32_file_io.hpp"
 #include "win32guest/services/kernel32_handles.hpp"
 #include "win32guest/services/kernel32_heap.hpp"
 #include "win32guest/services/kernel32_locks.hpp"
 #include "win32guest/services/kernel32_paths.hpp"
 #include "win32guest/services/kernel32_process.hpp"
+#include "win32guest/services/kernel32_resources.hpp"
 #include "win32guest/services/kernel32_sync.hpp"
 #include "win32guest/services/kernel32_sync_objects.hpp"
 #include "win32guest/services/kernel32_text.hpp"
 #include "win32guest/services/kernel32_threads.hpp"
 #include "win32guest/services/kernel32_time.hpp"
 #include "win32guest/services/kernel32_virtual_memory.hpp"
+#include "win32guest/services/ole32_runtime.hpp"
 #include "win32guest/services/shell32_command_line.hpp"
 #include "win32guest/services/user32_input.hpp"
 #include "win32guest/services/winmm_time.hpp"
+#include "win32guest/services/winsock_startup.hpp"
 
 namespace win32guest::services {
 
@@ -29,20 +33,24 @@ imports::Catalog standard_catalog() {
   catalog.add(kernel32_environment());
   catalog.add(kernel32_exceptions());
   catalog.add(kernel32_file());
+  catalog.add(kernel32_file_io());
   catalog.add(kernel32_handles());
   catalog.add(kernel32_heap());
   catalog.add(kernel32_locks());
   catalog.add(kernel32_paths());
   catalog.add(kernel32_process());
+  catalog.add(kernel32_resources());
   catalog.add(kernel32_sync());
   catalog.add(kernel32_sync_objects());
   catalog.add(kernel32_text());
   catalog.add(kernel32_threads());
   catalog.add(kernel32_time());
   catalog.add(kernel32_virtual_memory());
+  catalog.add(ole32_runtime());
   catalog.add(shell32_command_line());
   catalog.add(user32_input());
   catalog.add(winmm_time());
+  catalog.add(winsock_startup());
   return catalog;
 }
 

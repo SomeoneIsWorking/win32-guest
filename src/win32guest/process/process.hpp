@@ -1,5 +1,6 @@
 #pragma once
 
+#include "win32guest/com/apartments.hpp"
 #include "win32guest/files/path_map.hpp"
 #include "win32guest/image/image_file.hpp"
 #include "win32guest/imports/catalog.hpp"
@@ -12,6 +13,7 @@
 #include "win32guest/loader/module_loader.hpp"
 #include "win32guest/memory/address_space.hpp"
 #include "win32guest/memory/guest_heaps.hpp"
+#include "win32guest/net/winsock.hpp"
 #include "win32guest/process/environment.hpp"
 #include "win32guest/process/guest_code.hpp"
 #include "win32guest/process/guest_lock.hpp"
@@ -115,6 +117,12 @@ public:
   [[nodiscard]] user::Desktop &desktop() {
     return desktop_;
   }
+  [[nodiscard]] net::Winsock &winsock() {
+    return winsock_;
+  }
+  [[nodiscard]] com::Apartments &apartments() {
+    return apartments_;
+  }
   [[nodiscard]] TlsIndices &tls() {
     return tls_;
   }
@@ -171,8 +179,6 @@ public:
   // A guest path as an API receives it, made absolute against the current directory, without a
   // trailing separator unless it is a drive root.
   [[nodiscard]] std::string full_guest_path(std::string_view path) const;
-  // The host path it names; empty when no mount holds it.
-  [[nodiscard]] std::optional<std::filesystem::path> host_path(std::string_view path) const;
   // GetCommandLineA and GetCommandLineW: guest strings made once, so every call returns the same one.
   [[nodiscard]] std::uint32_t command_line_ansi() const {
     return command_line_ansi_;
@@ -212,6 +218,8 @@ private:
   kernel::ObjectNamespace names_;
   Environment environment_;
   user::Desktop desktop_;
+  net::Winsock winsock_;
+  com::Apartments apartments_;
   imports::ThunkTable thunks_;
   GuestCode code_;
   GuestLock guest_lock_;

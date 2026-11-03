@@ -114,10 +114,11 @@ std::optional<std::uint32_t> Process::load_library(std::string_view name, GuestT
   std::string_view module = name;
   if (name.find_first_of("\\/") != std::string_view::npos) {
     const std::string guest = files::full_path(current_directory_, name);
-    file = paths_.host_path(guest);
-    if (!file) {
+    const auto host = paths_.host_path(guest);
+    if (!host) {
       return std::nullopt;
     }
+    file = host->path;
     module = name.substr(name.find_last_of("\\/") + 1);
   }
   const auto handle = loader_.load(module, file);
@@ -245,10 +246,6 @@ std::string Process::full_guest_path(std::string_view path) const {
     full.pop_back();
   }
   return full;
-}
-
-std::optional<std::filesystem::path> Process::host_path(std::string_view path) const {
-  return paths_.host_path(full_guest_path(path));
 }
 
 } // namespace win32guest::process

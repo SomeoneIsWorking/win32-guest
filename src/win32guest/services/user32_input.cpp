@@ -15,6 +15,8 @@ constexpr std::uint32_t kSmCyScreen = 1;
 constexpr std::uint32_t kSmCMouseButtons = 43;
 constexpr std::uint32_t kSmMousePresent = 19;
 constexpr std::uint32_t kSmCMonitors = 80;
+constexpr std::uint32_t kSmXVirtualScreen = 76;
+constexpr std::uint32_t kSmYVirtualScreen = 77;
 constexpr std::uint32_t kSmCxVirtualScreen = 78;
 constexpr std::uint32_t kSmCyVirtualScreen = 79;
 
@@ -42,6 +44,10 @@ void get_system_metrics(abi::GuestCall &call, process::Process &process) {
   case kSmCyVirtualScreen:
     value = desktop.height();
     break;
+  case kSmXVirtualScreen:
+  case kSmYVirtualScreen:
+    value = 0; // the one monitor is the primary, at the origin
+    break;
   case kSmMousePresent:
   case kSmCMonitors:
     value = 1;
@@ -55,10 +61,29 @@ void get_system_metrics(abi::GuestCall &call, process::Process &process) {
   call.ret(static_cast<std::uint32_t>(value));
 }
 
+constexpr std::uint32_t kSpiGetWorkArea = 0x30;
+
+// (action, uiParam, pvParam, fWinIni)
+void system_parameters_info(abi::GuestCall &call, process::Process &process) {
+  if (call.arg(0) != kSpiGetWorkArea) {
+    throw std::runtime_error(std::format("SystemParametersInfo({:#x}) is not modelled", call.arg(0)));
+  }
+  // The guest desktop has no taskbar, so the work area is the whole screen.
+  const user::Desktop &desktop = process.desktop();
+  const std::uint32_t rect = call.arg(2);
+  store32(call.memory(), rect, 0);
+  store32(call.memory(), rect + 4, 0);
+  store32(call.memory(), rect + 8, static_cast<std::uint32_t>(desktop.width()));
+  store32(call.memory(), rect + 12, static_cast<std::uint32_t>(desktop.height()));
+  call.ret(1);
+}
+
 constexpr std::array kServices{
     imports::Service{{"user32.dll", "GetCursorPos"}, get_cursor_pos, 1},
     imports::Service{{"user32.dll", "SetCursorPos"}, set_cursor_pos, 2},
     imports::Service{{"user32.dll", "GetSystemMetrics"}, get_system_metrics, 1},
+    imports::Service{{"user32.dll", "SystemParametersInfoA"}, system_parameters_info, 4},
+    imports::Service{{"user32.dll", "SystemParametersInfoW"}, system_parameters_info, 4},
 };
 
 } // namespace

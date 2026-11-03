@@ -81,7 +81,7 @@ void set_current(abi::GuestCall &call, process::Process &process, bool wide_stri
   std::string path = process.full_guest_path(text_arg(call, 0, wide_strings));
   const auto host = process.paths().host_path(path);
   std::error_code error;
-  if (!host || !std::filesystem::is_directory(*host, error)) {
+  if (!host || !std::filesystem::is_directory(host->path, error)) {
     call.set_last_error(kErrorPathNotFound);
     call.ret(0);
     return;

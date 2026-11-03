@@ -1,7 +1,8 @@
 #include "win32guest/services/kernel32_directories.hpp"
 
+#include "win32guest/files/win32_error.hpp"
 #include "win32guest/process/process.hpp"
-#include "win32guest/services/guest_buffers.hpp"
+#include "win32guest/services/guest_files.hpp"
 
 #include <lucent/log.h>
 
@@ -12,14 +13,8 @@
 namespace win32guest::services {
 namespace {
 
-constexpr std::uint32_t kErrorPathNotFound = 3;
-constexpr std::uint32_t kErrorAccessDenied = 5;
 constexpr std::uint32_t kErrorDirNotEmpty = 145;
 constexpr std::uint32_t kErrorAlreadyExists = 183;
-
-std::string path_arg(abi::GuestCall &call, bool wide_strings) {
-  return wide_strings ? utf8_from_wide(call.wide_string_arg(0)) : utf8_from_ansi(call.string_arg(0));
-}
 
 void fail(abi::GuestCall &call, std::uint32_t error) {
   call.set_last_error(error);
@@ -28,23 +23,25 @@ void fail(abi::GuestCall &call, std::uint32_t error) {
 
 // The security attributes argument is ignored: the host directory takes the user's defaults.
 void create_directory(abi::GuestCall &call, process::Process &process, bool wide_strings) {
-  const std::string guest = process.full_guest_path(path_arg(call, wide_strings));
-  const auto host = process.paths().host_path(guest);
+  const ResolvedPath path = resolve_path(call, process, 0, wide_strings);
   std::error_code error;
-  if (!host || !std::filesystem::is_directory(host->parent_path(), error)) {
-    fail(call, kErrorPathNotFound);
+  if (!path.host || !std::filesystem::is_directory(path.host->path.parent_path(), error)) {
+    fail(call, files::kErrorPathNotFound);
     return;
   }
-  if (std::filesystem::exists(*host, error)) {
+  if (std::filesystem::exists(path.host->path, error)) {
     fail(call, kErrorAlreadyExists);
     return;
   }
-  if (!std::filesystem::create_directory(*host, error)) {
-    lucent::warn("files", "CreateDirectory({}) failed: {}", guest, error.message());
-    fail(call, kErrorAccessDenied);
+  if (!may_write(call, path, "CreateDirectory")) {
+    call.ret(0);
     return;
   }
-  lucent::info("files", "created directory {}", guest);
+  if (!std::filesystem::create_directory(path.host->path, error)) {
+    fail(call, files::win32_error(error.value()));
+    return;
+  }
+  lucent::info("files", "created directory {}", path.guest);
   call.ret(1);
 }
 
@@ -57,20 +54,22 @@ void create_directory_w(abi::GuestCall &call, process::Process &process) {
 }
 
 void remove_directory(abi::GuestCall &call, process::Process &process, bool wide_strings) {
-  const std::string guest = process.full_guest_path(path_arg(call, wide_strings));
-  const auto host = process.paths().host_path(guest);
+  const ResolvedPath path = resolve_path(call, process, 0, wide_strings);
   std::error_code error;
-  if (!host || !std::filesystem::is_directory(*host, error)) {
-    fail(call, kErrorPathNotFound);
+  if (!path.host || !std::filesystem::is_directory(path.host->path, error)) {
+    fail(call, files::kErrorPathNotFound);
     return;
   }
-  if (!std::filesystem::is_empty(*host, error)) {
+  if (!std::filesystem::is_empty(path.host->path, error)) {
     fail(call, kErrorDirNotEmpty);
     return;
   }
-  if (!std::filesystem::remove(*host, error)) {
-    lucent::warn("files", "RemoveDirectory({}) failed: {}", guest, error.message());
-    fail(call, kErrorAccessDenied);
+  if (!may_write(call, path, "RemoveDirectory")) {
+    call.ret(0);
+    return;
+  }
+  if (!std::filesystem::remove(path.host->path, error)) {
+    fail(call, files::win32_error(error.value()));
     return;
   }
   call.ret(1);

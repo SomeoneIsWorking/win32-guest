@@ -1,0 +1,69 @@
+#pragma once
+
+#include "win32guest/kernel/kernel_object.hpp"
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <span>
+#include <string>
+
+namespace win32guest::files {
+
+// An open host file behind a guest file handle: its descriptor, with its own position, closed with
+// the object. Each call returns 0 or the host errno.
+class HostFile final : public kernel::KernelObject {
+public:
+  // CreateFile's dwCreationDisposition.
+  enum class Disposition : std::uint8_t { CreateNew, CreateAlways, OpenExisting, OpenAlways, TruncateExisting };
+  struct Access {
+    bool read;
+    bool write;
+  };
+  struct Opened {
+    std::shared_ptr<HostFile> file; // null on failure
+    int error = 0;
+    bool existed = false;
+  };
+  enum class Origin : std::uint8_t { Begin, Current, End };
+  struct Stat {
+    std::uint64_t size;
+    bool directory;
+    bool writable;
+    std::uint64_t access_file_time;
+    std::uint64_t write_file_time;
+  };
+
+  struct Request {
+    std::filesystem::path host;
+    std::string guest;
+    Access access;
+    Disposition disposition;
+    // Opens a directory itself (FILE_FLAG_BACKUP_SEMANTICS), for its times and attributes.
+    bool directory;
+  };
+  static Opened open(const Request &request);
+  // The status of a host path that need not be open.
+  static int stat(const std::filesystem::path &path, Stat &out);
+
+  HostFile(int descriptor, std::string guest_path) : descriptor_(descriptor), guest_path_(std::move(guest_path)) {}
+  ~HostFile() override;
+
+  int read(std::span<std::uint8_t> bytes, std::size_t &done) const;
+  int write(std::span<const std::uint8_t> bytes, std::size_t &done) const;
+  // Moves the position; `position` is where it lands.
+  int seek(std::int64_t distance, Origin origin, std::uint64_t &position) const;
+  // SetEndOfFile: the file ends at the current position.
+  [[nodiscard]] int truncate_here() const;
+  [[nodiscard]] int sync() const;
+  int status(Stat &out) const;
+  [[nodiscard]] const std::string &guest_path() const {
+    return guest_path_;
+  }
+
+private:
+  int descriptor_;
+  std::string guest_path_;
+};
+
+} // namespace win32guest::files

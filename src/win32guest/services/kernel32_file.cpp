@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_file.hpp"
 
+#include "win32guest/files/host_file.hpp"
 #include "win32guest/process/process.hpp"
 
 #include <array>
@@ -9,6 +10,7 @@ namespace {
 
 constexpr std::uint32_t kErrorInvalidHandle = 6;
 constexpr std::uint32_t kFileTypeUnknown = 0;
+constexpr std::uint32_t kFileTypeDisk = 1;
 
 // A GUI-subsystem process started without a console has no standard handles.
 void get_std_handle(abi::GuestCall &call, process::Process & /*process*/) {
@@ -19,7 +21,11 @@ void set_std_handle(abi::GuestCall &call, process::Process & /*process*/) {
   call.ret(1);
 }
 
-void get_file_type(abi::GuestCall &call, process::Process & /*process*/) {
+void get_file_type(abi::GuestCall &call, process::Process &process) {
+  if (process.handles().get<files::HostFile>(call.arg(0)) != nullptr) {
+    call.ret(kFileTypeDisk);
+    return;
+  }
   call.set_last_error(kErrorInvalidHandle);
   call.ret(kFileTypeUnknown);
 }

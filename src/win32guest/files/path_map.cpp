@@ -45,7 +45,7 @@ std::filesystem::path match(const std::filesystem::path &directory, const std::s
 
 PathMap::PathMap(std::vector<Mount> mounts) : mounts_(std::move(mounts)) {}
 
-std::optional<std::filesystem::path> PathMap::host_path(std::string_view guest) const {
+std::optional<HostPath> PathMap::host_path(std::string_view guest) const {
   const std::vector<std::string> parts = components(guest);
   for (const Mount &mount : mounts_) {
     const std::vector<std::string> root = components(mount.guest_root);
@@ -69,7 +69,7 @@ std::optional<std::filesystem::path> PathMap::host_path(std::string_view guest) 
         stack.push_back(match(stack.back(), parts[i]));
       }
     }
-    return stack.back();
+    return HostPath{stack.back(), mount.writable};
   }
   return std::nullopt;
 }

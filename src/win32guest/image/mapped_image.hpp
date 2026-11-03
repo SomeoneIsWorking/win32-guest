@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 namespace win32guest::image {
@@ -19,6 +20,9 @@ struct Import {
   std::uint32_t slot = 0; // guest address of the IAT entry
   bool delay_loaded = false;
 };
+
+// A resource type or name: an integer ID (MAKEINTRESOURCE) or a name.
+using ResourceKey = std::variant<std::uint16_t, std::u16string>;
 
 struct ExportTarget {
   std::uint32_t address = 0; // zero for a forwarder
@@ -61,6 +65,11 @@ public:
   }
   [[nodiscard]] std::optional<ExportTarget> find_export(std::string_view symbol) const;
   [[nodiscard]] std::optional<ExportTarget> find_export(std::uint16_t ordinal) const;
+  // FindResource's lookup; empty when the image has no such resource. Throws std::runtime_error
+  // for a malformed resource tree.
+  [[nodiscard]] std::optional<X86pPeResource> find_resource(const ResourceKey &type, const ResourceKey &name) const;
+  // The resource whose data entry (HRSRC) is `entry`; empty when it is not one of this image's.
+  [[nodiscard]] std::optional<X86pPeResource> resource_at(std::uint32_t entry) const;
 
 private:
   [[nodiscard]] std::optional<ExportTarget> export_result(X86pPeStatus status, const X86pPeExport &found) const;

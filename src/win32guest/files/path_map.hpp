@@ -11,6 +11,14 @@ namespace win32guest::files {
 struct Mount {
   std::string guest_root; // "C:\\Game", no trailing separator
   std::filesystem::path host_root;
+  // Whether the guest may create, change or remove anything under it.
+  bool writable = false;
+};
+
+// A guest path's host path and whether its mount takes writes.
+struct HostPath {
+  std::filesystem::path path;
+  bool writable;
 };
 
 // Guest Windows paths to host paths and back, through drive mounts. Guest paths compare
@@ -21,7 +29,7 @@ public:
 
   // The host path a guest path names, its existing components matched case-insensitively; empty
   // when no mount holds it. A missing final component is kept as written, so files can be created.
-  [[nodiscard]] std::optional<std::filesystem::path> host_path(std::string_view guest) const;
+  [[nodiscard]] std::optional<HostPath> host_path(std::string_view guest) const;
   [[nodiscard]] std::optional<std::string> guest_path(const std::filesystem::path &host) const;
 
 private:

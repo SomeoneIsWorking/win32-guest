@@ -14,6 +14,10 @@ constexpr std::int64_t kUnixEpochDays = 134774;
 
 } // namespace
 
+std::uint64_t file_time_from_unix(std::chrono::nanoseconds since_unix) {
+  return kUnixEpochFileTime + static_cast<std::uint64_t>(since_unix.count() / 100);
+}
+
 std::optional<SystemTime> to_system_time(std::uint64_t file_time) {
   if (file_time >= 0x8000000000000000ULL) {
     return std::nullopt;

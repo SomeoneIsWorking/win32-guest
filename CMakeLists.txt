@@ -24,7 +24,10 @@ endif()
 
 add_library(win32guest STATIC
   src/win32guest/abi/guest_call.cpp
+  src/win32guest/com/apartments.cpp
   src/win32guest/files/guest_path.cpp
+  src/win32guest/files/host_file.cpp
+  src/win32guest/files/win32_error.cpp
   src/win32guest/files/path_map.cpp
   src/win32guest/image/image_file.cpp
   src/win32guest/image/mapped_image.cpp
@@ -49,26 +52,31 @@ add_library(win32guest STATIC
   src/win32guest/process/threads.cpp
   src/win32guest/process/tls_indices.cpp
   src/win32guest/services/guest_buffers.cpp
+  src/win32guest/services/guest_files.cpp
   src/win32guest/services/kernel32_debug.cpp
   src/win32guest/services/kernel32_directories.cpp
   src/win32guest/services/kernel32_environment.cpp
   src/win32guest/services/kernel32_exceptions.cpp
   src/win32guest/services/kernel32_file.cpp
+  src/win32guest/services/kernel32_file_io.cpp
   src/win32guest/services/kernel32_handles.cpp
   src/win32guest/services/kernel32_heap.cpp
   src/win32guest/services/kernel32_locks.cpp
   src/win32guest/services/kernel32_paths.cpp
   src/win32guest/services/kernel32_process.cpp
+  src/win32guest/services/kernel32_resources.cpp
   src/win32guest/services/kernel32_sync.cpp
   src/win32guest/services/kernel32_sync_objects.cpp
   src/win32guest/services/kernel32_text.cpp
   src/win32guest/services/kernel32_threads.cpp
   src/win32guest/services/kernel32_time.cpp
   src/win32guest/services/kernel32_virtual_memory.cpp
+  src/win32guest/services/ole32_runtime.cpp
   src/win32guest/services/shell32_command_line.cpp
   src/win32guest/services/standard_catalog.cpp
   src/win32guest/services/user32_input.cpp
   src/win32guest/services/winmm_time.cpp
+  src/win32guest/services/winsock_startup.cpp
   src/win32guest/text/code_page.cpp
   src/win32guest/time/calendar.cpp
   src/win32guest/time/guest_clock.cpp
