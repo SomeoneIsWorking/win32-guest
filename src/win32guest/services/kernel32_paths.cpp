@@ -78,10 +78,7 @@ void get_current_directory_w(abi::GuestCall &call, process::Process &process) {
 }
 
 void set_current(abi::GuestCall &call, process::Process &process, bool wide_strings) {
-  std::string path = files::full_path(process.current_directory(), text_arg(call, 0, wide_strings));
-  while (path.size() > 3 && path.back() == '\\') {
-    path.pop_back();
-  }
+  std::string path = process.full_guest_path(text_arg(call, 0, wide_strings));
   const auto host = process.paths().host_path(path);
   std::error_code error;
   if (!host || !std::filesystem::is_directory(*host, error)) {

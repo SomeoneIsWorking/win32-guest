@@ -131,6 +131,11 @@ public:
   void set_current_directory(std::string path) {
     current_directory_ = std::move(path);
   }
+  // A guest path as an API receives it, made absolute against the current directory, without a
+  // trailing separator unless it is a drive root.
+  [[nodiscard]] std::string full_guest_path(std::string_view path) const;
+  // The host path it names; empty when no mount holds it.
+  [[nodiscard]] std::optional<std::filesystem::path> host_path(std::string_view path) const;
   // GetCommandLineA and GetCommandLineW: guest strings made once, so every call returns the same one.
   [[nodiscard]] std::uint32_t command_line_ansi() const {
     return command_line_ansi_;

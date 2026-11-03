@@ -45,6 +45,7 @@ add_library(win32guest STATIC
   src/win32guest/process/tls_indices.cpp
   src/win32guest/services/guest_buffers.cpp
   src/win32guest/services/kernel32_debug.cpp
+  src/win32guest/services/kernel32_directories.cpp
   src/win32guest/services/kernel32_environment.cpp
   src/win32guest/services/kernel32_file.cpp
   src/win32guest/services/kernel32_handles.cpp
@@ -59,6 +60,7 @@ add_library(win32guest STATIC
   src/win32guest/services/shell32_command_line.cpp
   src/win32guest/services/standard_catalog.cpp
   src/win32guest/services/user32_input.cpp
+  src/win32guest/services/winmm_time.cpp
   src/win32guest/text/code_page.cpp
   src/win32guest/time/calendar.cpp
   src/win32guest/time/guest_clock.cpp

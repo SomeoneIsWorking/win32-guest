@@ -8,6 +8,7 @@
 | Events, mutexes, semaphores, waits | partial | single guest thread: an unsatisfiable infinite wait throws |
 | Time, environment, paths, code pages, version, modules | partial | what the Borderlands 2 boot has reached |
 | Virtual memory (Virtual*, memory status, system info), static TLS with callbacks | partial | Borderlands 2 retail boot past its CRT start-up; a module with TLS loaded after start is refused |
-| Files, threads, USER32 windows, GDI, D3D9, audio, input | missing | — |
+| Directory creation and removal, WINMM timers, CommandLineToArgvW | partial | Borderlands 2 retail boot reaches CreateThread |
+| File handles, threads, USER32 windows, GDI, D3D9, audio, input | missing | — |
 
 Current focus: whatever the consuming port's boot reaches next.

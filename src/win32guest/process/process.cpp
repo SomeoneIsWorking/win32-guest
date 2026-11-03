@@ -182,4 +182,16 @@ std::uint32_t Process::run() {
   return *exit_code_;
 }
 
+std::string Process::full_guest_path(std::string_view path) const {
+  std::string full = files::full_path(current_directory_, path);
+  while (full.size() > 3 && full.back() == '\\') {
+    full.pop_back();
+  }
+  return full;
+}
+
+std::optional<std::filesystem::path> Process::host_path(std::string_view path) const {
+  return paths_.host_path(full_guest_path(path));
+}
+
 } // namespace win32guest::process

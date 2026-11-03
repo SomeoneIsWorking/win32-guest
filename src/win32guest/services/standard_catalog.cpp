@@ -1,6 +1,7 @@
 #include "win32guest/services/standard_catalog.hpp"
 
 #include "win32guest/services/kernel32_debug.hpp"
+#include "win32guest/services/kernel32_directories.hpp"
 #include "win32guest/services/kernel32_environment.hpp"
 #include "win32guest/services/kernel32_file.hpp"
 #include "win32guest/services/kernel32_handles.hpp"
@@ -14,12 +15,14 @@
 #include "win32guest/services/kernel32_virtual_memory.hpp"
 #include "win32guest/services/shell32_command_line.hpp"
 #include "win32guest/services/user32_input.hpp"
+#include "win32guest/services/winmm_time.hpp"
 
 namespace win32guest::services {
 
 imports::Catalog standard_catalog() {
   imports::Catalog catalog;
   catalog.add(kernel32_debug());
+  catalog.add(kernel32_directories());
   catalog.add(kernel32_environment());
   catalog.add(kernel32_file());
   catalog.add(kernel32_handles());
@@ -33,6 +36,7 @@ imports::Catalog standard_catalog() {
   catalog.add(kernel32_virtual_memory());
   catalog.add(shell32_command_line());
   catalog.add(user32_input());
+  catalog.add(winmm_time());
   return catalog;
 }
 
