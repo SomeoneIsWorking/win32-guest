@@ -7,6 +7,7 @@
 #include "win32guest/services/kernel32_exceptions.hpp"
 #include "win32guest/services/kernel32_file.hpp"
 #include "win32guest/services/kernel32_file_io.hpp"
+#include "win32guest/services/kernel32_file_mapping.hpp"
 #include "win32guest/services/kernel32_find_files.hpp"
 #include "win32guest/services/kernel32_handles.hpp"
 #include "win32guest/services/kernel32_heap.hpp"
@@ -40,6 +41,7 @@ imports::Catalog standard_catalog() {
   catalog.add(kernel32_environment());
   catalog.add(kernel32_exceptions());
   catalog.add(kernel32_file());
+  catalog.add(kernel32_file_mapping());
   catalog.add(kernel32_file_io());
   catalog.add(kernel32_find_files());
   catalog.add(kernel32_handles());

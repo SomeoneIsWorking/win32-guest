@@ -48,6 +48,7 @@ add_library(win32guest STATIC
   src/win32guest/loader/module_loader.cpp
   src/win32guest/memory/address_space.cpp
   src/win32guest/memory/guest_heaps.cpp
+  src/win32guest/memory/section.cpp
   src/win32guest/net/http_transfer.cpp
   src/win32guest/process/environment.cpp
   src/win32guest/process/guest_code.cpp
@@ -68,6 +69,7 @@ add_library(win32guest STATIC
   src/win32guest/services/kernel32_exceptions.cpp
   src/win32guest/services/kernel32_file.cpp
   src/win32guest/services/kernel32_file_io.cpp
+  src/win32guest/services/kernel32_file_mapping.cpp
   src/win32guest/services/kernel32_find_files.cpp
   src/win32guest/services/kernel32_handles.cpp
   src/win32guest/services/kernel32_heap.cpp

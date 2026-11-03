@@ -20,8 +20,14 @@ inline constexpr std::uint32_t kGuardAbove = 0x10000;
 inline constexpr std::uint32_t kFloatingFloor = 0x10000000;
 // End of the 2 GiB user range; process structures are placed top-down below it, as Windows does.
 inline constexpr std::uint32_t kUserTop = 0x7fff0000;
-// PAGE_READWRITE, the protection of every page the host services commit.
+// The PAGE_* protections; PAGE_READWRITE is the one every page the host services commit gets.
+inline constexpr std::uint32_t kPageNoAccess = 0x01;
+inline constexpr std::uint32_t kPageReadOnly = 0x02;
 inline constexpr std::uint32_t kPageReadWrite = 0x04;
+inline constexpr std::uint32_t kPageWriteCopy = 0x08;
+inline constexpr std::uint32_t kPageExecuteRead = 0x20;
+inline constexpr std::uint32_t kPageExecuteReadWrite = 0x40;
+inline constexpr std::uint32_t kPageExecuteWriteCopy = 0x80;
 
 // Bytes from `address`.
 struct GuestRange {
@@ -33,9 +39,17 @@ struct GuestRange {
 inline constexpr std::uint32_t kStringLimit = 0x100000;
 
 // What an allocation holds, as VirtualQuery's Type reports it.
-enum class RegionType : std::uint8_t { Private, Image };
+enum class RegionType : std::uint8_t { Private, Image, Mapped };
 
 enum class PageState : std::uint8_t { Free, Reserved, Committed };
+
+// `size` bytes of the host shared memory `descriptor` from `offset`, seen with guest `protect`.
+struct SharedView {
+  int descriptor;
+  std::uint64_t offset;
+  std::uint32_t size;
+  std::uint32_t protect;
+};
 
 // One run of pages with the same allocation, state and protection: VirtualQuery's answer.
 struct RegionInfo {
@@ -76,7 +90,12 @@ public:
   [[nodiscard]] bool commit_pages(GuestRange range, std::uint32_t protect);
   // VirtualFree's MEM_DECOMMIT inside one allocation.
   [[nodiscard]] bool decommit(GuestRange range);
-  // VirtualFree's MEM_RELEASE of the allocation based at `base`.
+  // MapViewOfFile: the view placed like any unplaced allocation; every view of the same memory sees the
+  // same bytes.
+  [[nodiscard]] std::optional<std::uint32_t> map_view(const SharedView &view);
+  // UnmapViewOfFile of the view based at `base`.
+  [[nodiscard]] bool unmap_view(std::uint32_t base);
+  // VirtualFree's MEM_RELEASE of the allocation based at `base`; a mapped view is not released this way.
   [[nodiscard]] bool release(std::uint32_t base);
   // VirtualProtect: the protection the first page had, when every page is committed.
   [[nodiscard]] std::optional<std::uint32_t> protect(GuestRange range, std::uint32_t protect);

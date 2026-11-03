@@ -21,10 +21,10 @@ constexpr std::uint32_t kMemDecommit = 0x4000;
 constexpr std::uint32_t kMemRelease = 0x8000;
 constexpr std::uint32_t kMemFree = 0x10000;
 constexpr std::uint32_t kMemPrivate = 0x20000;
+constexpr std::uint32_t kMemMapped = 0x40000;
 constexpr std::uint32_t kMemReset = 0x80000;
 constexpr std::uint32_t kMemTopDown = 0x100000;
 constexpr std::uint32_t kMemImage = 0x1000000;
-constexpr std::uint32_t kPageNoAccess = 0x01;
 constexpr std::uint32_t kMemoryBasicInformationBytes = 28;
 constexpr std::uint32_t kMemoryStatusExBytes = 64;
 constexpr std::uint32_t kMemoryStatusBytes = 32;
@@ -162,13 +162,26 @@ void virtual_query(abi::GuestCall &call, process::Process &process) {
     return;
   }
   const bool free = info->state == memory::PageState::Free;
-  const std::uint32_t type = free ? 0 : (info->type == memory::RegionType::Image ? kMemImage : kMemPrivate);
+  std::uint32_t type = 0;
+  if (!free) {
+    switch (info->type) {
+    case memory::RegionType::Image:
+      type = kMemImage;
+      break;
+    case memory::RegionType::Mapped:
+      type = kMemMapped;
+      break;
+    case memory::RegionType::Private:
+      type = kMemPrivate;
+      break;
+    }
+  }
   const std::array<std::uint32_t, 7> fields{info->base,
                                             info->allocation_base,
                                             info->allocation_protect,
                                             info->size,
                                             state_code(info->state),
-                                            free ? kPageNoAccess : info->protect,
+                                            free ? memory::kPageNoAccess : info->protect,
                                             type};
   for (std::size_t i = 0; i < fields.size(); ++i) {
     store32(space, call.arg(1) + static_cast<std::uint32_t>(i * 4), fields[i]);

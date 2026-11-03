@@ -34,6 +34,7 @@ inline constexpr std::uint32_t kErrorTooManyPosts = 298;
 inline constexpr std::uint32_t kErrorInvalidAddress = 487;
 inline constexpr std::uint32_t kErrorNoAccess = 998;
 inline constexpr std::uint32_t kErrorNoUnicodeTranslation = 1113;
+inline constexpr std::uint32_t kErrorMappedAlignment = 1132;
 inline constexpr std::uint32_t kErrorResourceNameNotFound = 1814;
 inline constexpr std::uint32_t kErrorWinHttpTimeout = 12002;
 inline constexpr std::uint32_t kErrorWinHttpInvalidUrl = 12005;

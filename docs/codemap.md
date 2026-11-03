@@ -6,7 +6,8 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 
 | Module | Owns | Entry point |
 |---|---|---|
-| `memory/address_space` | the 4 GiB guest reservation as one contiguous `X86pMem`; Win32 allocations on 64 KiB boundaries, each page free, reserved or committed with its recorded protection (committed is host read/write); placement at a base, bottom-up from 0x10000000, or top-down below 0x7fff0000; VirtualQuery runs; checked guest reads and writes | `memory::AddressSpace` |
+| `memory/address_space` | the 4 GiB guest reservation as one contiguous `X86pMem`; Win32 allocations on 64 KiB boundaries, each page free, reserved or committed with its recorded protection (committed is host read/write); placement at a base, bottom-up from 0x10000000, or top-down below 0x7fff0000; VirtualQuery runs; mapped views, each a MAP_SHARED mapping of a section's memory into the reservation; checked guest reads and writes | `memory::AddressSpace` |
+| `memory/section` | a pagefile-backed file mapping: zero-filled host shared memory (memfd) that each view maps | `memory::Section` |
 | `memory/guest_heaps` | HeapCreate heaps and the process heap: best-fit blocks with coalescing over 16 MiB chunks | `memory::GuestHeaps` |
 | `image/` | PE32 files on disk, images mapped through x86port `pe_image`, module name keys | `image::ImageFile`, `image::MappedImage`, `image::module_key` |
 | `imports/catalog` | the host services a process can bind to, each with its stdcall argument count | `imports::Catalog`, `imports::Service` |

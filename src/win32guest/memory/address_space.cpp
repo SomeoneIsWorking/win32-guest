@@ -234,9 +234,49 @@ bool AddressSpace::decommit(GuestRange range) {
   return true;
 }
 
+std::optional<std::uint32_t> AddressSpace::map_view(const SharedView &view) {
+  const auto base = find_free(view.size, false);
+  if (!base) {
+    return std::nullopt;
+  }
+  const auto bytes = static_cast<std::size_t>(round_up(view.size, kPageSize));
+  if (mmap(host_ + *base,
+           bytes,
+           PROT_READ | PROT_WRITE,
+           MAP_SHARED | MAP_FIXED,
+           view.descriptor,
+           static_cast<off_t>(view.offset)) == MAP_FAILED) {
+    throw std::system_error(errno, std::generic_category(), "map a file mapping view");
+  }
+  for (std::uint64_t page = first_page(*base); page < end_page(*base, view.size); ++page) {
+    states_[page] = PageState::Committed;
+    protects_[page] = view.protect;
+  }
+  allocate(*base, view.size, RegionType::Mapped, view.protect);
+  return base;
+}
+
+bool AddressSpace::unmap_view(std::uint32_t base) {
+  const auto it = allocations_.find(base);
+  if (it == allocations_.end() || it->second.type != RegionType::Mapped) {
+    return false;
+  }
+  // The view's range goes back to the reservation's inaccessible anonymous pages.
+  if (mmap(host_ + base, it->second.size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED, -1, 0) ==
+      MAP_FAILED) {
+    throw std::system_error(errno, std::generic_category(), "unmap a file mapping view");
+  }
+  for (std::uint64_t page = first_page(base); page < end_page(base, it->second.size); ++page) {
+    states_[page] = PageState::Free;
+    protects_[page] = 0;
+  }
+  allocations_.erase(it);
+  return true;
+}
+
 bool AddressSpace::release(std::uint32_t base) {
   const auto it = allocations_.find(base);
-  if (it == allocations_.end()) {
+  if (it == allocations_.end() || it->second.type == RegionType::Mapped) {
     return false;
   }
   set_host({base, it->second.size}, false);
