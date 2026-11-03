@@ -1,7 +1,9 @@
 #pragma once
 
 #include "win32guest/abi/guest_call.hpp"
+#include "win32guest/files/host_file.hpp"
 #include "win32guest/files/path_map.hpp"
+#include "win32guest/memory/address_space.hpp"
 #include "win32guest/process/process.hpp"
 
 #include <cstdint>
@@ -25,5 +27,13 @@ resolve_path(abi::GuestCall &call, process::Process &process, unsigned index, bo
 
 // Whether a change to `path` is allowed; when not, logs it and sets ERROR_ACCESS_DENIED.
 [[nodiscard]] bool may_write(abi::GuestCall &call, const ResolvedPath &path, std::string_view operation);
+
+// The FILE_ATTRIBUTE_* word of a host status.
+[[nodiscard]] std::uint32_t file_attributes(const files::HostFile::Stat &stat);
+
+// WIN32_FILE_ATTRIBUTE_DATA, which also begins WIN32_FIND_DATA; false when `address` is unmapped.
+inline constexpr std::uint32_t kAttributeDataBytes = 36;
+[[nodiscard]] bool
+store_attribute_data(const memory::AddressSpace &memory, std::uint32_t address, const files::HostFile::Stat &stat);
 
 } // namespace win32guest::services

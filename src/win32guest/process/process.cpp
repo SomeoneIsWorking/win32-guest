@@ -49,7 +49,7 @@ Process::Process(const image::ImageFile &executable, const imports::Catalog &cat
       thunks_(space_, catalog), code_(space_.memory(), thunks_),
       loader_(space_, search_directories(executable, options), options.host_modules, thunks_),
       executable_(loader_.load_executable(executable)), peb_(make_peb(space_, executable_, heaps_.process_heap())),
-      static_tls_(space_, mapped_images(loader_)), threads_(*this) {
+      static_tls_(space_, mapped_images(loader_)), extensions_(std::move(options.extensions)), threads_(*this) {
   const std::string line = "\"" + executable_path_ + "\"" + (options.arguments.empty() ? "" : " " + options.arguments);
   const auto utf16 = text::to_utf16(line, text::kUtf8CodePage);
   if (!utf16) {

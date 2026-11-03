@@ -1,6 +1,7 @@
 #include "win32guest/services/kernel32_paths.hpp"
 
 #include "win32guest/files/guest_path.hpp"
+#include "win32guest/files/known_folders.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 
@@ -11,8 +12,6 @@
 namespace win32guest::services {
 namespace {
 
-constexpr std::string_view kWindowsDirectory = "C:\\Windows";
-constexpr std::string_view kSystemDirectory = "C:\\Windows\\system32";
 constexpr std::uint32_t kErrorPathNotFound = 3;
 
 // The directory APIs' rule: the length stored, or the size needed with the terminator.
@@ -36,24 +35,24 @@ void windows_directory(abi::GuestCall &call, std::string_view text, bool wide_st
 }
 
 void get_windows_directory_a(abi::GuestCall &call, process::Process & /*process*/) {
-  windows_directory(call, kWindowsDirectory, false);
+  windows_directory(call, files::kWindowsFolder, false);
 }
 
 void get_windows_directory_w(abi::GuestCall &call, process::Process & /*process*/) {
-  windows_directory(call, kWindowsDirectory, true);
+  windows_directory(call, files::kWindowsFolder, true);
 }
 
 void get_system_directory_a(abi::GuestCall &call, process::Process & /*process*/) {
-  windows_directory(call, kSystemDirectory, false);
+  windows_directory(call, files::kSystemFolder, false);
 }
 
 void get_system_directory_w(abi::GuestCall &call, process::Process & /*process*/) {
-  windows_directory(call, kSystemDirectory, true);
+  windows_directory(call, files::kSystemFolder, true);
 }
 
 // (size, buffer) APIs.
 void temp_path(abi::GuestCall &call, process::Process &process, bool wide_strings) {
-  const std::string temp = process.environment().get("TEMP").value_or(std::string(kWindowsDirectory) + "\\Temp");
+  const std::string temp = process.environment().get("TEMP").value_or(std::string(files::kWindowsFolder) + "\\Temp");
   call.ret(answer(call, {call.arg(1), call.arg(0)}, temp + "\\", wide_strings));
 }
 

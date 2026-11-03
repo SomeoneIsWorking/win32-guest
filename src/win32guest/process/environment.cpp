@@ -1,5 +1,7 @@
 #include "win32guest/process/environment.hpp"
 
+#include "win32guest/files/known_folders.hpp"
+
 #include <format>
 #include <lucent/text.h>
 
@@ -13,27 +15,27 @@ bool Environment::Caseless::operator()(std::string_view left, std::string_view r
 
 Environment::Environment(const std::vector<std::pair<std::string, std::string>> &overrides) {
   const std::vector<std::pair<std::string, std::string>> standard{
-      {"ALLUSERSPROFILE", "C:\\ProgramData"},
-      {"APPDATA", "C:\\Users\\Player\\AppData\\Roaming"},
-      {"CommonProgramFiles", "C:\\Program Files (x86)\\Common Files"},
+      {"ALLUSERSPROFILE", std::string(files::kProgramDataFolder)},
+      {"APPDATA", std::string(files::kRoamingAppDataFolder)},
+      {"CommonProgramFiles", std::string(files::kCommonFilesFolder)},
       {"COMPUTERNAME", "GUEST"},
       {"HOMEDRIVE", "C:"},
-      {"HOMEPATH", "\\Users\\Player"},
-      {"LOCALAPPDATA", "C:\\Users\\Player\\AppData\\Local"},
+      {"HOMEPATH", std::string(files::kProfileFolder.substr(2))},
+      {"LOCALAPPDATA", std::string(files::kLocalAppDataFolder)},
       {"NUMBER_OF_PROCESSORS", "1"},
       {"OS", "Windows_NT"},
-      {"Path", "C:\\Windows\\system32;C:\\Windows"},
+      {"Path", std::format("{};{}", files::kSystemFolder, files::kWindowsFolder)},
       {"PROCESSOR_ARCHITECTURE", "x86"},
-      {"ProgramData", "C:\\ProgramData"},
-      {"ProgramFiles", "C:\\Program Files (x86)"},
-      {"PUBLIC", "C:\\Users\\Public"},
+      {"ProgramData", std::string(files::kProgramDataFolder)},
+      {"ProgramFiles", std::string(files::kProgramFilesFolder)},
+      {"PUBLIC", std::string(files::kPublicFolder)},
       {"SystemDrive", "C:"},
-      {"SystemRoot", "C:\\Windows"},
-      {"TEMP", "C:\\Users\\Player\\AppData\\Local\\Temp"},
-      {"TMP", "C:\\Users\\Player\\AppData\\Local\\Temp"},
-      {"USERNAME", "Player"},
-      {"USERPROFILE", "C:\\Users\\Player"},
-      {"windir", "C:\\Windows"},
+      {"SystemRoot", std::string(files::kWindowsFolder)},
+      {"TEMP", std::string(files::kTempFolder)},
+      {"TMP", std::string(files::kTempFolder)},
+      {"USERNAME", std::string(files::kUserName)},
+      {"USERPROFILE", std::string(files::kProfileFolder)},
+      {"windir", std::string(files::kWindowsFolder)},
   };
   for (const auto &[name, value] : standard) {
     variables_.insert_or_assign(name, value);

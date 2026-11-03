@@ -26,7 +26,9 @@ add_library(win32guest STATIC
   src/win32guest/abi/guest_call.cpp
   src/win32guest/com/apartments.cpp
   src/win32guest/files/guest_path.cpp
+  src/win32guest/files/directory_search.cpp
   src/win32guest/files/host_file.cpp
+  src/win32guest/files/known_folders.cpp
   src/win32guest/files/win32_error.cpp
   src/win32guest/files/path_map.cpp
   src/win32guest/image/image_file.cpp
@@ -59,6 +61,7 @@ add_library(win32guest STATIC
   src/win32guest/services/kernel32_exceptions.cpp
   src/win32guest/services/kernel32_file.cpp
   src/win32guest/services/kernel32_file_io.cpp
+  src/win32guest/services/kernel32_find_files.cpp
   src/win32guest/services/kernel32_handles.cpp
   src/win32guest/services/kernel32_heap.cpp
   src/win32guest/services/kernel32_locks.cpp
@@ -73,6 +76,7 @@ add_library(win32guest STATIC
   src/win32guest/services/kernel32_virtual_memory.cpp
   src/win32guest/services/ole32_runtime.cpp
   src/win32guest/services/shell32_command_line.cpp
+  src/win32guest/services/shell32_folders.cpp
   src/win32guest/services/standard_catalog.cpp
   src/win32guest/services/user32_input.cpp
   src/win32guest/services/winmm_time.cpp

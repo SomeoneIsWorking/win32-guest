@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_process.hpp"
 
+#include "win32guest/files/known_folders.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 
@@ -30,7 +31,6 @@ constexpr std::string_view kServicePack = "Service Pack 1";
 constexpr std::uint32_t kVersionInfoExA = 156;
 constexpr std::uint32_t kVersionInfoExW = 284;
 constexpr std::uint32_t kStartupInfoBytes = 68;
-constexpr std::string_view kSystemDirectory = "C:\\Windows\\system32\\";
 
 void get_current_process_id(abi::GuestCall &call, process::Process & /*process*/) {
   call.ret(process::Process::kProcessId);
@@ -203,7 +203,7 @@ std::optional<std::string> module_path(process::Process &process, std::uint32_t 
     return process.paths().guest_path(image->host_path());
   }
   if (auto host = process.modules().host_module_name(handle)) {
-    return std::string(kSystemDirectory) + *host;
+    return std::format("{}\\{}", files::kSystemFolder, *host);
   }
   return std::nullopt;
 }

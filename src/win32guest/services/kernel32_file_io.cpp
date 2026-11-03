@@ -36,10 +36,6 @@ constexpr std::uint32_t kWriteAccess = 0x40000000 | 0x10000000 | 0x0002 | 0x0004
 constexpr std::uint32_t kFlagOverlapped = 0x40000000;
 constexpr std::uint32_t kFlagDeleteOnClose = 0x04000000;
 constexpr std::uint32_t kFlagBackupSemantics = 0x02000000;
-constexpr std::uint32_t kAttributeReadonly = 0x01;
-constexpr std::uint32_t kAttributeDirectory = 0x10;
-constexpr std::uint32_t kAttributeArchive = 0x20;
-constexpr std::uint32_t kAttributeDataBytes = 36;
 // OVERLAPPED.Offset and OffsetHigh, the position a read or write on a synchronous handle starts at.
 constexpr std::uint32_t kOverlappedOffset = 0x08;
 
@@ -58,10 +54,6 @@ std::optional<files::HostFile::Disposition> disposition_of(std::uint32_t value) 
   default:
     return std::nullopt;
   }
-}
-
-std::uint32_t attributes_of(const files::HostFile::Stat &stat) {
-  return (stat.directory ? kAttributeDirectory : kAttributeArchive) | (stat.writable ? 0 : kAttributeReadonly);
 }
 
 void create_file(abi::GuestCall &call, process::Process &process, bool wide_strings) {
@@ -360,7 +352,7 @@ std::optional<files::HostFile::Stat> path_status(abi::GuestCall &call, const Res
 
 void get_file_attributes(abi::GuestCall &call, process::Process &process, bool wide_strings) {
   const auto stat = path_status(call, resolve_path(call, process, 0, wide_strings));
-  call.ret(stat ? attributes_of(*stat) : kInvalidFileAttributes);
+  call.ret(stat ? file_attributes(*stat) : kInvalidFileAttributes);
 }
 
 void get_file_attributes_a(abi::GuestCall &call, process::Process &process) {
@@ -383,19 +375,11 @@ void get_file_attributes_ex(abi::GuestCall &call, process::Process &process, boo
     call.ret(0);
     return;
   }
-  const std::uint32_t data = call.arg(2);
-  const std::vector<std::uint8_t> zeros(kAttributeDataBytes, 0);
-  if (!call.memory().write(data, zeros)) {
+  if (!store_attribute_data(call.memory(), call.arg(2), *stat)) {
     call.set_last_error(kErrorNoAccess);
     call.ret(0);
     return;
   }
-  store32(call.memory(), data, attributes_of(*stat));
-  store64(call.memory(), data + 4, stat->write_file_time);
-  store64(call.memory(), data + 12, stat->access_file_time);
-  store64(call.memory(), data + 20, stat->write_file_time);
-  store32(call.memory(), data + 28, static_cast<std::uint32_t>(stat->size >> 32));
-  store32(call.memory(), data + 32, static_cast<std::uint32_t>(stat->size));
   call.ret(1);
 }
 

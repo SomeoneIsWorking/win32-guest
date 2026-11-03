@@ -6,6 +6,7 @@
 #include "win32guest/services/kernel32_exceptions.hpp"
 #include "win32guest/services/kernel32_file.hpp"
 #include "win32guest/services/kernel32_file_io.hpp"
+#include "win32guest/services/kernel32_find_files.hpp"
 #include "win32guest/services/kernel32_handles.hpp"
 #include "win32guest/services/kernel32_heap.hpp"
 #include "win32guest/services/kernel32_locks.hpp"
@@ -20,6 +21,7 @@
 #include "win32guest/services/kernel32_virtual_memory.hpp"
 #include "win32guest/services/ole32_runtime.hpp"
 #include "win32guest/services/shell32_command_line.hpp"
+#include "win32guest/services/shell32_folders.hpp"
 #include "win32guest/services/user32_input.hpp"
 #include "win32guest/services/winmm_time.hpp"
 #include "win32guest/services/winsock_startup.hpp"
@@ -34,6 +36,7 @@ imports::Catalog standard_catalog() {
   catalog.add(kernel32_exceptions());
   catalog.add(kernel32_file());
   catalog.add(kernel32_file_io());
+  catalog.add(kernel32_find_files());
   catalog.add(kernel32_handles());
   catalog.add(kernel32_heap());
   catalog.add(kernel32_locks());
@@ -48,6 +51,7 @@ imports::Catalog standard_catalog() {
   catalog.add(kernel32_virtual_memory());
   catalog.add(ole32_runtime());
   catalog.add(shell32_command_line());
+  catalog.add(shell32_folders());
   catalog.add(user32_input());
   catalog.add(winmm_time());
   catalog.add(winsock_startup());

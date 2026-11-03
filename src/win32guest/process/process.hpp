@@ -18,6 +18,7 @@
 #include "win32guest/process/guest_code.hpp"
 #include "win32guest/process/guest_lock.hpp"
 #include "win32guest/process/guest_thread.hpp"
+#include "win32guest/process/host_extension.hpp"
 #include "win32guest/process/static_tls.hpp"
 #include "win32guest/process/structured_exceptions.hpp"
 #include "win32guest/process/threads.hpp"
@@ -31,6 +32,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -52,6 +54,8 @@ struct ProcessOptions {
   // The guest's monitor resolution.
   std::int32_t screen_width = 1920;
   std::int32_t screen_height = 1080;
+  // The port's own service state, one object per concern.
+  std::vector<std::unique_ptr<HostExtension>> extensions;
 };
 
 // One guest Win32 process: its address space, import thunks, mapped modules, process environment
@@ -186,6 +190,15 @@ public:
   [[nodiscard]] std::uint32_t command_line_wide() const {
     return command_line_wide_;
   }
+  // The port's extension of type T; throws std::logic_error when the port gave none.
+  template <class T> [[nodiscard]] T &extension() {
+    for (const auto &candidate : extensions_) {
+      if (auto *found = dynamic_cast<T *>(candidate.get())) {
+        return *found;
+      }
+    }
+    throw std::logic_error("the port registered no host extension a service needs");
+  }
   // SetUnhandledExceptionFilter: install `filter`, returning the previous one.
   std::uint32_t exchange_unhandled_filter(std::uint32_t filter) {
     return std::exchange(unhandled_filter_, filter);
@@ -234,6 +247,7 @@ private:
   std::uint32_t unhandled_filter_ = 0;
   std::optional<std::uint32_t> exit_code_;
   std::optional<std::string> failure_;
+  std::vector<std::unique_ptr<HostExtension>> extensions_;
   Threads threads_; // last: its host threads end before anything they use
 };
 

@@ -7,8 +7,16 @@
 
 #include <filesystem>
 #include <system_error>
+#include <vector>
 
 namespace win32guest::services {
+namespace {
+
+constexpr std::uint32_t kAttributeReadonly = 0x01;
+constexpr std::uint32_t kAttributeDirectory = 0x10;
+constexpr std::uint32_t kAttributeArchive = 0x20;
+
+} // namespace
 
 ResolvedPath resolve_path(abi::GuestCall &call, process::Process &process, unsigned index, bool wide_strings) {
   const std::string text =
@@ -33,6 +41,21 @@ bool may_write(abi::GuestCall &call, const ResolvedPath &path, std::string_view 
   lucent::warn("files", "{} refused on read-only {}", operation, path.guest);
   call.set_last_error(files::kErrorAccessDenied);
   return false;
+}
+
+std::uint32_t file_attributes(const files::HostFile::Stat &stat) {
+  return (stat.directory ? kAttributeDirectory : kAttributeArchive) | (stat.writable ? 0 : kAttributeReadonly);
+}
+
+bool store_attribute_data(const memory::AddressSpace &memory,
+                          std::uint32_t address,
+                          const files::HostFile::Stat &stat) {
+  const std::vector<std::uint8_t> zeros(kAttributeDataBytes, 0);
+  return memory.write(address, zeros) && memory.write32(address, file_attributes(stat)) &&
+         memory.write64(address + 4, stat.write_file_time) && memory.write64(address + 12, stat.access_file_time) &&
+         memory.write64(address + 20, stat.write_file_time) &&
+         memory.write32(address + 28, static_cast<std::uint32_t>(stat.size >> 32)) &&
+         memory.write32(address + 32, static_cast<std::uint32_t>(stat.size));
 }
 
 } // namespace win32guest::services
