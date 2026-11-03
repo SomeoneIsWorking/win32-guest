@@ -96,6 +96,7 @@ add_library(win32guest STATIC
   src/win32guest/services/shell32_folders.cpp
   src/win32guest/services/standard_catalog.cpp
   src/win32guest/services/user32_classes.cpp
+  src/win32guest/services/user32_devices.cpp
   src/win32guest/services/user32_input.cpp
   src/win32guest/services/user32_messages.cpp
   src/win32guest/services/user32_resources.cpp

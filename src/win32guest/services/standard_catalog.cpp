@@ -27,6 +27,7 @@
 #include "win32guest/services/shell32_command_line.hpp"
 #include "win32guest/services/shell32_folders.hpp"
 #include "win32guest/services/user32_classes.hpp"
+#include "win32guest/services/user32_devices.hpp"
 #include "win32guest/services/user32_input.hpp"
 #include "win32guest/services/user32_messages.hpp"
 #include "win32guest/services/user32_resources.hpp"
@@ -68,6 +69,7 @@ imports::Catalog standard_catalog() {
   catalog.add(shell32_command_line());
   catalog.add(shell32_folders());
   catalog.add(user32_classes());
+  catalog.add(user32_devices());
   catalog.add(user32_input());
   catalog.add(user32_messages());
   catalog.add(user32_resources());

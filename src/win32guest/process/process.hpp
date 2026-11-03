@@ -63,6 +63,8 @@ struct ProcessOptions {
   std::int32_t screen_height = 1080;
   // Host windows stay unmapped while the guest sees them shown: the mode tools run in.
   bool hidden_windows = false;
+  // The JIT counts each guest block entry; GuestCode::report() logs the hottest.
+  bool profile_blocks = false;
   // The port's own service state, one object per concern.
   std::vector<std::unique_ptr<HostExtension>> extensions;
 };

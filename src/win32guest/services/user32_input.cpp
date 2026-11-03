@@ -1,8 +1,10 @@
 #include "win32guest/services/user32_input.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 
+#include <algorithm>
 #include <array>
 #include <format>
 #include <stdexcept>
@@ -65,8 +67,55 @@ void get_system_metrics(abi::GuestCall &call, process::Process &process) {
 
 constexpr std::uint32_t kSpiGetWorkArea = 0x30;
 
+// An accessibility feature's SPI_GET and SPI_SET actions and its structure's size.
+struct AccessAction {
+  std::uint32_t get;
+  user::AccessKeys keys;
+  std::uint32_t bytes;
+};
+constexpr std::array kAccessActions{
+    AccessAction{0x32, user::AccessKeys::Filter, 24},
+    AccessAction{0x34, user::AccessKeys::Toggle, 8},
+    AccessAction{0x3a, user::AccessKeys::Sticky, 8},
+};
+
+// STICKYKEYS, TOGGLEKEYS or FILTERKEYS at pvParam, read or written; false for another action.
+bool access_keys(abi::GuestCall &call, process::Process &process) {
+  const std::uint32_t action = call.arg(0);
+  const auto found = std::ranges::find_if(kAccessActions, [&](const AccessAction &entry) {
+    return action == entry.get || action == entry.get + 1;
+  });
+  if (found == kAccessActions.end()) {
+    return false;
+  }
+  const std::uint32_t structure = call.arg(2);
+  if (structure == 0 || load32(call.memory(), structure) != found->bytes) {
+    call.set_last_error(kErrorInvalidParameter);
+    call.ret(0);
+    return true;
+  }
+  const std::uint32_t words = found->bytes / 4 - 1;
+  if (action == found->get) {
+    const user::AccessSettings &settings = process.desktop().access_keys(found->keys);
+    for (std::uint32_t i = 0; i < words; ++i) {
+      store32(call.memory(), structure + 4 + i * 4, settings.at(i));
+    }
+  } else {
+    user::AccessSettings settings{};
+    for (std::uint32_t i = 0; i < words; ++i) {
+      settings.at(i) = load32(call.memory(), structure + 4 + i * 4);
+    }
+    process.desktop().set_access_keys(found->keys, settings);
+  }
+  call.ret(1);
+  return true;
+}
+
 // (action, uiParam, pvParam, fWinIni)
 void system_parameters_info(abi::GuestCall &call, process::Process &process) {
+  if (access_keys(call, process)) {
+    return;
+  }
   if (call.arg(0) != kSpiGetWorkArea) {
     throw std::runtime_error(std::format("SystemParametersInfo({:#x}) is not modelled", call.arg(0)));
   }

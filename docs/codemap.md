@@ -16,7 +16,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `abi/win32_errors` | every Win32 error code a service sets or returns | `kError…` |
 | `abi/guest_call` | one guest call into a host service: arguments, string arguments, last error and thread id from the TEB, the EAX result, or a transfer when the service set EIP and ESP itself | `abi::GuestCall` |
 | `process/guest_lock` | the one lock a guest thread holds to run guest code or a host service, taken in arrival order; released around blocking waits | `process::GuestLock` |
-| `process/guest_code` | the process's one JIT engine, shared by every thread, the running thread being the run's user | `process::GuestCode` |
+| `process/guest_code` | the process's one JIT engine, shared by every thread, the running thread being the run's user; the optional block-entry profile and its report | `process::GuestCode` |
 | `process/guest_thread` | one guest thread: CPU (Windows FPU start state), stack, TEB, its ExitThread request; nested host-to-guest calls, with structures a service passes on the guest stack (`StackBlock`), yielding the guest lock when a run budget is spent | `process::GuestThread::call` |
 | `process/threads` | the guest threads: the main thread, CreateThread's host threads with thread attach and detach, suspension, the join at process exit | `process::Threads` |
 | `process/structured_exceptions` | x86 SEH over the FS:[0] chain: RaiseException dispatch with its state on the guest stack, handler returns, RtlUnwind | `process::StructuredExceptions` |
@@ -50,12 +50,13 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `text/caseless` | Windows's caseless name order (environment variables, registry names) | `text::CaselessLess` |
 | `text/code_page` | code pages 1252, 437 and UTF-8 to and from UTF-16 | `text::to_utf16`, `text::from_utf16` |
 | `time/` | the process clock (file time, 10 MHz counter, ticks); SYSTEMTIME and the host time zone offset | `time::GuestClock`, `time::to_system_time` |
-| `user/desktop`, `user/geometry` | the monitor size and cursor position; POINT and RECT | `user::Desktop`, `user::Rect` |
+| `user/desktop`, `user/geometry` | the monitor size, the cursor position and the accessibility shortcut settings; POINT and RECT | `user::Desktop`, `user::Rect` |
 | `user/user_handles` | USER handles (HWND, HICON, HCURSOR), a namespace apart from kernel handles | `user::UserHandles` |
 | `user/icons` | LoadIcon and LoadCursor's shared handles, one per resource or stock ID | `user::Icons` |
 | `user/window_classes` | registered window classes by caseless name and by atom | `user::WindowClasses` |
 | `user/window` | one guest window: class, procedure, styles, text, rectangle, window longs and extra bytes, its host window; the non-client frame rule (AdjustWindowRectEx at Windows 10 metrics) | `user::Window`, `user::frame_insets` |
 | `user/windows` | the HWNDs, the host window behind each, and which window is active, focused, foreground and capturing | `user::Windows` |
+| `user/device_notifications` | RegisterDeviceNotification registrations, as USER handles | `user::DeviceNotification` |
 | `user/message_queues` | each thread's posted messages and quit request; the wait a poster wakes | `user::MessageQueues` |
 | `user/host_windows` | SDL3 video on the main thread: host windows (unmapped in hidden mode), sized to the guest client area and placed by the host, their events, the event wait and its wake | `user::HostWindows` |
 | `services/window_messages` | SendMessage on the owning thread, DestroyWindow's messages, activation and focus messages, host window events as the messages Windows sends, guest RECT, POINT and class arguments | `services::send_message`, `services::deliver_host_events` |

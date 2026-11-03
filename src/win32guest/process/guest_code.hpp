@@ -18,10 +18,13 @@ class GuestThread;
 // them.
 class GuestCode {
 public:
-  GuestCode(const X86pMem &memory, imports::ThunkTable &thunks);
+  // `profile` counts each block entry, for report(); it turns block chaining off.
+  GuestCode(const X86pMem &memory, imports::ThunkTable &thunks, bool profile);
 
   // Runs `thread` from `cpu` for at most `steps` block entries.
   X86pJitRunStatus run(X86pCpu &cpu, GuestThread &thread, std::uint64_t steps, std::string &reason);
+  // The most entered guest blocks, logged, when the engine profiles.
+  void report() const;
 
 private:
   struct EngineDeleter {

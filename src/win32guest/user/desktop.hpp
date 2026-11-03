@@ -3,9 +3,16 @@
 #include "win32guest/user/geometry.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 
 namespace win32guest::user {
+
+// The accessibility shortcut features SystemParametersInfo reads and sets.
+enum class AccessKeys : std::uint8_t { Sticky, Toggle, Filter };
+
+// One feature's settings after cbSize: its flags, and for FilterKeys its four timings.
+using AccessSettings = std::array<std::uint32_t, 5>;
 
 // The guest's one monitor and its cursor. The host window and input layer move the cursor; the
 // guest reads and sets it through USER32.
@@ -22,6 +29,13 @@ public:
   [[nodiscard]] Point cursor() const {
     return cursor_;
   }
+  // All zero until the guest sets them: no feature is available, as Wine reports.
+  [[nodiscard]] const AccessSettings &access_keys(AccessKeys keys) const {
+    return access_keys_.at(static_cast<std::size_t>(keys));
+  }
+  void set_access_keys(AccessKeys keys, const AccessSettings &settings) {
+    access_keys_.at(static_cast<std::size_t>(keys)) = settings;
+  }
   // Clamped to the screen, as SetCursorPos is.
   void move_cursor(Point to) {
     cursor_ = {std::clamp(to.x, 0, width_ - 1), std::clamp(to.y, 0, height_ - 1)};
@@ -31,6 +45,7 @@ private:
   std::int32_t width_;
   std::int32_t height_;
   Point cursor_;
+  std::array<AccessSettings, 3> access_keys_{};
 };
 
 } // namespace win32guest::user
