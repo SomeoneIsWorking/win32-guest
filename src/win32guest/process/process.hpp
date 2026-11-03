@@ -207,6 +207,10 @@ public:
   std::uint32_t exchange_unhandled_filter(std::uint32_t filter) {
     return std::exchange(unhandled_filter_, filter);
   }
+  // SetErrorMode: the process's error mode flags, returning the previous ones.
+  std::uint32_t exchange_error_mode(std::uint32_t mode) {
+    return std::exchange(error_mode_, mode);
+  }
 
 private:
   std::uint32_t store(std::string_view bytes);
@@ -250,6 +254,7 @@ private:
   std::uint32_t command_line_ansi_ = 0;
   std::uint32_t command_line_wide_ = 0;
   std::uint32_t unhandled_filter_ = 0;
+  std::uint32_t error_mode_ = 0;
   std::optional<std::uint32_t> exit_code_;
   std::optional<std::string> failure_;
   std::vector<std::unique_ptr<HostExtension>> extensions_;

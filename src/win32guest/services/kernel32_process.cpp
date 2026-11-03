@@ -127,6 +127,11 @@ void set_unhandled_exception_filter(abi::GuestCall &call, process::Process &proc
   call.ret(process.exchange_unhandled_filter(call.arg(0)));
 }
 
+// (mode): the system shows no error dialogs here whatever the mode; the flags are kept for the guest.
+void set_error_mode(abi::GuestCall &call, process::Process &process) {
+  call.ret(process.exchange_error_mode(call.arg(0)));
+}
+
 void get_version(abi::GuestCall &call, process::Process & /*process*/) {
   call.ret((kBuild << 16) | (kMinor << 8) | kMajor);
 }
@@ -304,6 +309,7 @@ constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "IsProcessorFeaturePresent"}, is_processor_feature_present, 1},
     imports::Service{{"kernel32.dll", "OpenProcess"}, open_process, 3},
     imports::Service{{"kernel32.dll", "SetUnhandledExceptionFilter"}, set_unhandled_exception_filter, 1},
+    imports::Service{{"kernel32.dll", "SetErrorMode"}, set_error_mode, 1},
     imports::Service{{"kernel32.dll", "GetVersion"}, get_version, 0},
     imports::Service{{"kernel32.dll", "GetVersionExA"}, get_version_ex_a, 1},
     imports::Service{{"kernel32.dll", "GetVersionExW"}, get_version_ex_w, 1},
