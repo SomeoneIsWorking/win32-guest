@@ -56,6 +56,7 @@ add_library(win32guest STATIC
   src/win32guest/services/kernel32_text.cpp
   src/win32guest/services/kernel32_time.cpp
   src/win32guest/services/kernel32_virtual_memory.cpp
+  src/win32guest/services/shell32_command_line.cpp
   src/win32guest/services/standard_catalog.cpp
   src/win32guest/services/user32_input.cpp
   src/win32guest/text/code_page.cpp
