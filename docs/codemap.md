@@ -2,7 +2,7 @@
 
 Dependency direction: `services -> process -> loader, files, com, net, memory, text, time, user
 -> kernel, image, imports, abi -> x86port`; `files` builds its handles on `kernel::KernelObject`. Lucent (logging, text) may be used anywhere; nothing reads the
-environment. `net` links libcurl.
+environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` target (`WIN32GUEST_D3D9`), which links DXVK native's `dxvk-d3d9` from the consumer's prefix; it sits beside `services`.
 
 | Module | Owns | Entry point |
 |---|---|---|
@@ -35,6 +35,8 @@ environment. `net` links libcurl.
 | `files/known_folders` | the guest's standard folders (Windows, system32, Program Files, the "Player" profile and its Documents and AppData) by name and by CSIDL; the environment block and the directory services use them | `files::known_folder`, `files::kProfileFolder` |
 | `files/directory_search` | a FindFirstFile handle: one directory's matching entries in NTFS order, with "." and ".." off a drive root; FindFirstFile's wildcard rule | `files::DirectorySearch`, `files::WildcardPattern` |
 | `com/apartments` | each thread's COM initialisation count and apartment model | `com::Apartments` |
+| `com/guest_vtables` | guest vtables whose slots are the thunks of a slot table of catalog services, one per table | `com::GuestVtables` |
+| `com/host_proxies` | guest objects standing for host COM objects: one 8-byte proxy per live host object, its cell reused when the host object goes | `com::HostProxies` |
 | `net/winsock` | the Winsock start-up count | `net::Winsock` |
 | `net/http_transfer` | one HTTP or HTTPS exchange over the host network through libcurl: WinHTTP's redirect policy, no content decoding, the host's certificate store, failures in WinHTTP's terms | `net::perform` |
 | `net/winhttp_handles` | WinHTTP session, connection and request handles and a request's state: sent, body arriving, answered, read | `net::HttpSession`, `net::HttpRequest` |
@@ -44,4 +46,7 @@ environment. `net` links libcurl.
 | `services/guest_buffers` | the Win32 buffer conventions services share: character buffers, text conversions, guest scalars | `services::copy_narrow`, `services::load32` |
 | `services/guest_files` | a file service's path argument resolved to its mount, the missing-path error, the read-only refusal, file attributes and WIN32_FILE_ATTRIBUTE_DATA | `services::resolve_path`, `services::may_write` |
 | `services/kernel32_*`, `services/user32_*`, `services/shell32_*`, `services/ole32_*`, `services/oleaut32_*`, `services/winsock_*`, `services/winhttp_*`, `services/powrprof_*` | host services, one file per DLL concern | each file's `<dll>_<concern>()` |
+| `d3d9/bridge` (target `win32guest::d3d9`, DXVK native) | the guest's Direct3D 9: DXVK objects as guest proxies, `Direct3DCreate9` and each interface's slot table in vtable order | `d3d9::Bridge`, `d3d9::add_d3d9_services` |
+| `d3d9/method_marshal` | one guest stdcall COM call onto the DXVK method: scalars, pointer-free structures copied in and out, interfaces to and from their proxies; the only header that sees DXVK's Windows types | `d3d9::Forward`, `d3d9::Argument` |
+| `d3d9/direct3d9` | IDirect3D9: adapter, mode, format and caps queries | `interface_slots<IDirect3D9>` |
 | `services/standard_catalog` | every service file, in one catalog | `services::standard_catalog` |

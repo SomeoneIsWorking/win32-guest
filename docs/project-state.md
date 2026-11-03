@@ -15,6 +15,7 @@
 | Known folders (SHGetFolderPath), directory enumeration (FindFirstFile/Ex, FindNextFile, FindClose) | partial | Borderlands 2 retail boot gets My Documents, made on the port's writable profile mount, and builds its `My Games\Borderlands 2` config paths there; its one search, `Binaries\Win32\*.mdmp`, finds nothing as on a clean install; a search with matches has not run in a product yet |
 | Port service state (`HostExtension`) | verified | Borderlands 2's host steam_api.dll answers `SteamAPI_Init` from its own extension |
 | WinHTTP synchronous sessions over the host network (libcurl), BSTRs, power information (processor clocks, battery state) | partial | Borderlands 2 retail boot opens its WinHTTP session and registers its secure-failure callback, reads its processor clocks and AC state, and allocates BSTRs; no request has been sent in a product yet; asynchronous sessions and named proxies are refused |
-| Sockets, USER32 windows, GDI, D3D9, audio, input | missing | — |
+| Direct3D 9 over DXVK native (`win32guest::d3d9`): guest COM proxies, IDirect3D9 queries | partial | Borderlands 2 retail creates IDirect3D9 twice through DXVK 3.1.1 on the host GPU, reads the adapter count, identifier, caps, display mode and two format checks, and releases the first; CreateDevice, QueryInterface and GetAdapterMonitor are not written |
+| Sockets, USER32 windows, GDI, audio, input | missing | — |
 
 Current focus: whatever the consuming port's boot reaches next.

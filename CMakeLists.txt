@@ -25,6 +25,8 @@ endif()
 add_library(win32guest STATIC
   src/win32guest/abi/guest_call.cpp
   src/win32guest/com/apartments.cpp
+  src/win32guest/com/guest_vtables.cpp
+  src/win32guest/com/host_proxies.cpp
   src/win32guest/files/guest_path.cpp
   src/win32guest/files/directory_search.cpp
   src/win32guest/files/host_file.cpp
@@ -101,3 +103,21 @@ add_library(win32guest::win32guest ALIAS win32guest)
 target_include_directories(win32guest PUBLIC src)
 target_link_libraries(win32guest PUBLIC x86port_runtime lucent::lucent PRIVATE CURL::libcurl)
 target_compile_options(win32guest PRIVATE -Wall -Wextra -Werror)
+
+# Direct3D 9 over DXVK native, for a consumer that turns it on and puts DXVK's prefix on CMAKE_PREFIX_PATH.
+option(WIN32GUEST_D3D9 "Build win32guest::d3d9 over DXVK native" OFF)
+if(WIN32GUEST_D3D9)
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(DXVK_D3D9 QUIET IMPORTED_TARGET dxvk-d3d9)
+  if(NOT DXVK_D3D9_FOUND)
+    message(FATAL_ERROR "dxvk-d3d9.pc (DXVK native) is not on CMAKE_PREFIX_PATH or PKG_CONFIG_PATH; "
+                        "the consumer's build provisions it")
+  endif()
+  add_library(win32guest_d3d9 STATIC
+    src/win32guest/d3d9/bridge.cpp
+    src/win32guest/d3d9/direct3d9.cpp
+  )
+  add_library(win32guest::d3d9 ALIAS win32guest_d3d9)
+  target_link_libraries(win32guest_d3d9 PUBLIC win32guest PRIVATE PkgConfig::DXVK_D3D9)
+  target_compile_options(win32guest_d3d9 PRIVATE -Wall -Wextra -Werror)
+endif()

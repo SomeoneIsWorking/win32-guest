@@ -1,0 +1,38 @@
+#pragma once
+
+#include "win32guest/com/guest_vtables.hpp"
+#include "win32guest/com/host_proxies.hpp"
+#include "win32guest/imports/catalog.hpp"
+#include "win32guest/process/host_extension.hpp"
+#include "win32guest/process/process.hpp"
+
+#include <cstdint>
+#include <span>
+
+namespace win32guest::d3d9 {
+
+// The guest's Direct3D 9 over DXVK: each DXVK object the guest holds is a guest proxy whose vtable is
+// the slot table of its interface. Every method runs on the host object behind the proxy.
+class Bridge final : public process::HostExtension {
+public:
+  Bridge();
+
+  // The proxy of a host object of the interface `slots` describes; 0 for null.
+  std::uint32_t guest(process::Process &process, void *host, std::span<const imports::Service> slots);
+  // The host object behind a guest interface pointer; null for 0. Throws std::runtime_error when the
+  // pointer is no live proxy.
+  [[nodiscard]] void *host(std::uint32_t object) const;
+  // The guest released the host object's last reference.
+  void released(std::uint32_t object) {
+    proxies_.forget(object);
+  }
+
+private:
+  com::GuestVtables vtables_;
+  com::HostProxies proxies_;
+};
+
+// The d3d9.dll exports and every interface method with a handler.
+void add_d3d9_services(imports::Catalog &catalog);
+
+} // namespace win32guest::d3d9
