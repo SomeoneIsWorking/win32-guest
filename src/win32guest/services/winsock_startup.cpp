@@ -1,5 +1,6 @@
 #include "win32guest/services/winsock_startup.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 
@@ -15,7 +16,6 @@ constexpr std::uint16_t kHighestVersion = 0x0202; // 2.2: the low byte is the ma
 constexpr std::uint16_t kLowestVersion = 0x0101;
 constexpr std::uint32_t kWsaVerNotSupported = 10092;
 constexpr std::uint32_t kWsaNotInitialised = 10093;
-constexpr std::uint32_t kErrorNoAccess = 998;
 // WSADATA on x86: two versions, szDescription[257], szSystemStatus[129], two counts, a pointer.
 constexpr std::uint32_t kWsaDataBytes = 400;
 constexpr std::uint32_t kWsaDataDescription = 4;

@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_find_files.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/files/directory_search.hpp"
 #include "win32guest/files/win32_error.hpp"
 #include "win32guest/process/process.hpp"
@@ -20,10 +21,6 @@ namespace win32guest::services {
 namespace {
 
 constexpr std::uint32_t kInvalidHandleValue = 0xffffffff;
-constexpr std::uint32_t kErrorInvalidHandle = 6;
-constexpr std::uint32_t kErrorNoMoreFiles = 18;
-constexpr std::uint32_t kErrorInvalidParameter = 87;
-constexpr std::uint32_t kErrorNoAccess = 998;
 // WIN32_FIND_DATA: the attribute data, two reserved words, cFileName[260], cAlternateFileName[14].
 constexpr std::uint32_t kFindName = 0x2c;
 constexpr std::uint32_t kMaxPath = 260;
@@ -66,7 +63,7 @@ void find_first(abi::GuestCall &call, process::Process &process, std::uint32_t d
   const auto host = process.paths().host_path(directory);
   std::error_code error;
   if (pattern.empty() || !host || !std::filesystem::is_directory(host->path, error)) {
-    call.set_last_error(pattern.empty() ? files::kErrorFileNotFound : files::kErrorPathNotFound);
+    call.set_last_error(pattern.empty() ? kErrorFileNotFound : kErrorPathNotFound);
     call.ret(kInvalidHandleValue);
     return;
   }
@@ -79,7 +76,7 @@ void find_first(abi::GuestCall &call, process::Process &process, std::uint32_t d
   const files::DirectorySearch::Entry *first = started.search->next();
   lucent::debug("files", "FindFirstFile({}) -> {}", path.guest, first == nullptr ? "nothing" : first->name);
   if (first == nullptr) {
-    call.set_last_error(files::kErrorFileNotFound);
+    call.set_last_error(kErrorFileNotFound);
     call.ret(kInvalidHandleValue);
     return;
   }

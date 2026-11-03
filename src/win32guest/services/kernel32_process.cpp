@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_process.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/files/known_folders.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
@@ -18,10 +19,6 @@
 namespace win32guest::services {
 namespace {
 
-constexpr std::uint32_t kErrorInvalidParameter = 87;
-constexpr std::uint32_t kErrorInsufficientBuffer = 122;
-constexpr std::uint32_t kErrorModNotFound = 126;
-constexpr std::uint32_t kErrorProcNotFound = 127;
 // Windows 7 SP1, as the PEB says.
 constexpr std::uint32_t kMajor = 6;
 constexpr std::uint32_t kMinor = 1;

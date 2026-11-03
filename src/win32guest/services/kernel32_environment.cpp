@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_environment.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 
@@ -7,9 +8,6 @@
 
 namespace win32guest::services {
 namespace {
-
-constexpr std::uint32_t kErrorEnvvarNotFound = 203;
-constexpr std::uint32_t kErrorNotEnoughMemory = 8;
 
 // A block of "NAME=value\0" entries ending in an empty one, in the process heap.
 std::uint32_t make_block(abi::GuestCall &call, process::Process &process, bool wide_strings) {

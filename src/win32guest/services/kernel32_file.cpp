@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_file.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/files/host_file.hpp"
 #include "win32guest/process/process.hpp"
 
@@ -8,7 +9,6 @@
 namespace win32guest::services {
 namespace {
 
-constexpr std::uint32_t kErrorInvalidHandle = 6;
 constexpr std::uint32_t kFileTypeUnknown = 0;
 constexpr std::uint32_t kFileTypeDisk = 1;
 

@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_sync.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 
@@ -10,7 +11,6 @@ namespace win32guest::services {
 namespace {
 
 constexpr std::uint32_t kTlsOutOfIndexes = 0xffffffff;
-constexpr std::uint32_t kErrorInvalidParameter = 87;
 
 // Each returns the new value; `exchange` (InterlockedExchange*) returns the old one.
 void interlocked_increment(abi::GuestCall &call, process::Process & /*process*/) {

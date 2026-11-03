@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_heap.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/process/process.hpp"
 
 #include <array>
@@ -10,8 +11,6 @@ namespace {
 constexpr std::uint32_t kHeapZeroMemory = 0x08;
 constexpr std::uint32_t kHeapReallocInPlaceOnly = 0x10;
 constexpr std::uint32_t kLocalZeroInit = 0x40;
-constexpr std::uint32_t kErrorNotEnoughMemory = 8;
-constexpr std::uint32_t kErrorInvalidHandle = 6;
 
 void heap_create(abi::GuestCall &call, process::Process &process) {
   call.ret(process.heaps().create());

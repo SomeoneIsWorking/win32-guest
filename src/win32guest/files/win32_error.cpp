@@ -1,19 +1,11 @@
 #include "win32guest/files/win32_error.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
+
 #include <cerrno>
 
 namespace win32guest::files {
-namespace {
-
-constexpr std::uint32_t kErrorTooManyOpenFiles = 4;
-constexpr std::uint32_t kErrorGenFailure = 31;
-constexpr std::uint32_t kErrorFileExists = 80;
-constexpr std::uint32_t kErrorInvalidParameter = 87;
-constexpr std::uint32_t kErrorDiskFull = 112;
-constexpr std::uint32_t kErrorDirNotEmpty = 145;
-constexpr std::uint32_t kErrorFilenameExcedRange = 206;
-
-} // namespace
+namespace {} // namespace
 
 std::uint32_t win32_error(int host_errno) {
   switch (host_errno) {

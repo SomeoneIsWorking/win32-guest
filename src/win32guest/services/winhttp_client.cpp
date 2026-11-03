@@ -1,5 +1,6 @@
 #include "win32guest/services/winhttp_client.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/net/http_transfer.hpp"
 #include "win32guest/net/winhttp_handles.hpp"
 #include "win32guest/process/process.hpp"
@@ -19,17 +20,6 @@
 namespace win32guest::services {
 namespace {
 
-constexpr std::uint32_t kErrorInvalidHandle = 6;
-constexpr std::uint32_t kErrorInsufficientBuffer = 122;
-constexpr std::uint32_t kErrorWinHttpTimeout = 12002;
-constexpr std::uint32_t kErrorWinHttpInvalidUrl = 12005;
-constexpr std::uint32_t kErrorWinHttpUnrecognizedScheme = 12006;
-constexpr std::uint32_t kErrorWinHttpNameNotResolved = 12007;
-constexpr std::uint32_t kErrorWinHttpIncorrectHandleState = 12019;
-constexpr std::uint32_t kErrorWinHttpCannotConnect = 12029;
-constexpr std::uint32_t kErrorWinHttpConnectionError = 12030;
-constexpr std::uint32_t kErrorWinHttpHeaderNotFound = 12150;
-constexpr std::uint32_t kErrorWinHttpSecureFailure = 12175;
 constexpr std::uint32_t kInvalidStatusCallback = 0xffffffff;
 // WinHttpOpen flags and access types.
 constexpr std::uint32_t kFlagAsync = 0x10000000;

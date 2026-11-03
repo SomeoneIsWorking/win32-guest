@@ -1,13 +1,12 @@
 #include "win32guest/services/kernel32_handles.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/process/process.hpp"
 
 #include <array>
 
 namespace win32guest::services {
 namespace {
-
-constexpr std::uint32_t kErrorInvalidHandle = 6;
 
 void close_handle(abi::GuestCall &call, process::Process &process) {
   const std::uint32_t handle = call.arg(0);

@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_text.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 #include "win32guest/text/code_page.hpp"
@@ -11,9 +12,6 @@
 namespace win32guest::services {
 namespace {
 
-constexpr std::uint32_t kErrorInsufficientBuffer = 122;
-constexpr std::uint32_t kErrorInvalidParameter = 87;
-constexpr std::uint32_t kErrorNoUnicodeTranslation = 1113;
 constexpr std::uint32_t kAllCharacters = 0xffffffff; // a length of -1: up to and including the NUL
 constexpr std::uint32_t kEnglishUs = 0x0409;
 constexpr std::uint32_t kCtType1 = 1;

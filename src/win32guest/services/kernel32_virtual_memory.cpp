@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_virtual_memory.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/kernel/processors.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
@@ -24,10 +25,6 @@ constexpr std::uint32_t kMemReset = 0x80000;
 constexpr std::uint32_t kMemTopDown = 0x100000;
 constexpr std::uint32_t kMemImage = 0x1000000;
 constexpr std::uint32_t kPageNoAccess = 0x01;
-constexpr std::uint32_t kErrorNotEnoughMemory = 8;
-constexpr std::uint32_t kErrorBadLength = 24;
-constexpr std::uint32_t kErrorInvalidParameter = 87;
-constexpr std::uint32_t kErrorInvalidAddress = 487;
 constexpr std::uint32_t kMemoryBasicInformationBytes = 28;
 constexpr std::uint32_t kMemoryStatusExBytes = 64;
 constexpr std::uint32_t kMemoryStatusBytes = 32;

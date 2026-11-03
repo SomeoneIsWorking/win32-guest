@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_paths.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/files/guest_path.hpp"
 #include "win32guest/files/known_folders.hpp"
 #include "win32guest/process/process.hpp"
@@ -11,8 +12,6 @@
 
 namespace win32guest::services {
 namespace {
-
-constexpr std::uint32_t kErrorPathNotFound = 3;
 
 // The directory APIs' rule: the length stored, or the size needed with the terminator.
 std::uint32_t answer(abi::GuestCall &call, CharacterBuffer buffer, std::string_view text, bool wide_strings) {

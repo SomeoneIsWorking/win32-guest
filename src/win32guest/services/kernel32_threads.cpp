@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_threads.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/kernel/processors.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
@@ -15,8 +16,6 @@ namespace {
 constexpr std::uint32_t kCreateSuspended = 0x4;
 constexpr std::uint32_t kStackSizeIsReservation = 0x10000;
 constexpr std::uint32_t kStillActive = 259;
-constexpr std::uint32_t kErrorInvalidHandle = 6;
-constexpr std::uint32_t kErrorInvalidParameter = 87;
 constexpr std::uint32_t kSuspendFailed = 0xffffffff;
 constexpr std::uint32_t kThreadPriorityNormal = 0;
 constexpr std::uint32_t kThreadPriorityErrorReturn = 0x7fffffff;

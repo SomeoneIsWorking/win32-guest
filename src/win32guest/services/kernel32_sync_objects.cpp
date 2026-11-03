@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_sync_objects.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/kernel/sync_objects.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
@@ -16,13 +17,6 @@
 namespace win32guest::services {
 namespace {
 
-constexpr std::uint32_t kErrorSuccess = 0;
-constexpr std::uint32_t kErrorInvalidHandle = 6;
-constexpr std::uint32_t kErrorInvalidParameter = 87;
-constexpr std::uint32_t kErrorAlreadyExists = 183;
-constexpr std::uint32_t kErrorNotOwner = 288;
-constexpr std::uint32_t kErrorTooManyPosts = 298;
-constexpr std::uint32_t kErrorFileNotFound = 2;
 constexpr std::uint32_t kCreateEventManualReset = 0x1;
 constexpr std::uint32_t kCreateEventInitialSet = 0x2;
 constexpr std::uint32_t kCreateMutexInitialOwner = 0x1;

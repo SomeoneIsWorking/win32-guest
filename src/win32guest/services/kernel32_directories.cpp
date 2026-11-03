@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_directories.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/files/win32_error.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_files.hpp"
@@ -13,9 +14,6 @@
 namespace win32guest::services {
 namespace {
 
-constexpr std::uint32_t kErrorDirNotEmpty = 145;
-constexpr std::uint32_t kErrorAlreadyExists = 183;
-
 void fail(abi::GuestCall &call, std::uint32_t error) {
   call.set_last_error(error);
   call.ret(0);
@@ -26,7 +24,7 @@ void create_directory(abi::GuestCall &call, process::Process &process, bool wide
   const ResolvedPath path = resolve_path(call, process, 0, wide_strings);
   std::error_code error;
   if (!path.host || !std::filesystem::is_directory(path.host->path.parent_path(), error)) {
-    fail(call, files::kErrorPathNotFound);
+    fail(call, kErrorPathNotFound);
     return;
   }
   if (std::filesystem::exists(path.host->path, error)) {
@@ -57,7 +55,7 @@ void remove_directory(abi::GuestCall &call, process::Process &process, bool wide
   const ResolvedPath path = resolve_path(call, process, 0, wide_strings);
   std::error_code error;
   if (!path.host || !std::filesystem::is_directory(path.host->path, error)) {
-    fail(call, files::kErrorPathNotFound);
+    fail(call, kErrorPathNotFound);
     return;
   }
   if (!std::filesystem::is_empty(path.host->path, error)) {

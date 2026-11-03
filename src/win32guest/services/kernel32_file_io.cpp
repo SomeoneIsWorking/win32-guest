@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_file_io.hpp"
 
+#include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/files/host_file.hpp"
 #include "win32guest/files/win32_error.hpp"
 #include "win32guest/process/process.hpp"
@@ -24,11 +25,6 @@ constexpr std::uint32_t kInvalidHandleValue = 0xffffffff;
 constexpr std::uint32_t kInvalidSetFilePointer = 0xffffffff;
 constexpr std::uint32_t kInvalidFileSize = 0xffffffff;
 constexpr std::uint32_t kInvalidFileAttributes = 0xffffffff;
-constexpr std::uint32_t kErrorInvalidHandle = 6;
-constexpr std::uint32_t kErrorInvalidParameter = 87;
-constexpr std::uint32_t kErrorNegativeSeek = 131;
-constexpr std::uint32_t kErrorAlreadyExists = 183;
-constexpr std::uint32_t kErrorNoAccess = 998;
 // dwDesiredAccess bits that read or change the file's data.
 constexpr std::uint32_t kReadAccess = 0x80000000 | 0x10000000 | 0x20000000 | 0x0001;
 constexpr std::uint32_t kWriteAccess = 0x40000000 | 0x10000000 | 0x0002 | 0x0004;
@@ -71,7 +67,7 @@ void create_file(abi::GuestCall &call, process::Process &process, bool wide_stri
   const ResolvedPath path = resolve_path(call, process, 0, wide_strings);
   if (!path.host) {
     lucent::debug("files", "CreateFile({}) is outside every mount", path.guest);
-    call.set_last_error(files::kErrorPathNotFound);
+    call.set_last_error(kErrorPathNotFound);
     call.ret(kInvalidHandleValue);
     return;
   }
@@ -399,7 +395,7 @@ void delete_file(abi::GuestCall &call, process::Process &process, bool wide_stri
     return;
   }
   if (stat->directory) {
-    call.set_last_error(files::kErrorAccessDenied);
+    call.set_last_error(kErrorAccessDenied);
     call.ret(0);
     return;
   }
