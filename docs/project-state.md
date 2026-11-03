@@ -14,6 +14,7 @@
 | File handles and attributes on read-only-by-default mounts, PE resources, Winsock start-up, COM initialisation and task memory | partial | Borderlands 2 retail boot reads its files and RCDATA resource; CoCreateInstance has no class registry and returns REGDB_E_CLASSNOTREG; overlapped I/O is refused |
 | Known folders (SHGetFolderPath), directory enumeration (FindFirstFile/Ex, FindNextFile, FindClose) | partial | Borderlands 2 retail boot gets My Documents, made on the port's writable profile mount, and builds its `My Games\Borderlands 2` config paths there; its one search, `Binaries\Win32\*.mdmp`, finds nothing as on a clean install; a search with matches has not run in a product yet |
 | Port service state (`HostExtension`) | verified | Borderlands 2's host steam_api.dll answers `SteamAPI_Init` from its own extension |
+| WinHTTP synchronous sessions over the host network (libcurl), BSTRs, power information (processor clocks, battery state) | partial | Borderlands 2 retail boot opens its WinHTTP session and registers its secure-failure callback, reads its processor clocks and AC state, and allocates BSTRs; no request has been sent in a product yet; asynchronous sessions and named proxies are refused |
 | Sockets, USER32 windows, GDI, D3D9, audio, input | missing | — |
 
 Current focus: whatever the consuming port's boot reaches next.

@@ -19,6 +19,7 @@ constexpr std::uint32_t kSmXVirtualScreen = 76;
 constexpr std::uint32_t kSmYVirtualScreen = 77;
 constexpr std::uint32_t kSmCxVirtualScreen = 78;
 constexpr std::uint32_t kSmCyVirtualScreen = 79;
+constexpr std::uint32_t kSmRemoteSession = 0x1000;
 
 void get_cursor_pos(abi::GuestCall &call, process::Process &process) {
   const user::Point cursor = process.desktop().cursor();
@@ -46,7 +47,8 @@ void get_system_metrics(abi::GuestCall &call, process::Process &process) {
     break;
   case kSmXVirtualScreen:
   case kSmYVirtualScreen:
-    value = 0; // the one monitor is the primary, at the origin
+  case kSmRemoteSession: // a local console session
+    value = 0;           // the one monitor is the primary, at the origin
     break;
   case kSmMousePresent:
   case kSmCMonitors:

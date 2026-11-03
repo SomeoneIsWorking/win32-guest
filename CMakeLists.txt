@@ -39,11 +39,14 @@ add_library(win32guest STATIC
   src/win32guest/kernel/dispatcher.cpp
   src/win32guest/kernel/handle_table.cpp
   src/win32guest/kernel/object_namespace.cpp
+  src/win32guest/kernel/power_supply.cpp
+  src/win32guest/kernel/processor_clocks.cpp
   src/win32guest/kernel/processors.cpp
   src/win32guest/kernel/sync_objects.cpp
   src/win32guest/loader/module_loader.cpp
   src/win32guest/memory/address_space.cpp
   src/win32guest/memory/guest_heaps.cpp
+  src/win32guest/net/http_transfer.cpp
   src/win32guest/process/environment.cpp
   src/win32guest/process/guest_code.cpp
   src/win32guest/process/guest_lock.cpp
@@ -75,17 +78,26 @@ add_library(win32guest STATIC
   src/win32guest/services/kernel32_time.cpp
   src/win32guest/services/kernel32_virtual_memory.cpp
   src/win32guest/services/ole32_runtime.cpp
+  src/win32guest/services/oleaut32_strings.cpp
+  src/win32guest/services/powrprof_power.cpp
   src/win32guest/services/shell32_command_line.cpp
   src/win32guest/services/shell32_folders.cpp
   src/win32guest/services/standard_catalog.cpp
   src/win32guest/services/user32_input.cpp
   src/win32guest/services/winmm_time.cpp
+  src/win32guest/services/winhttp_client.cpp
   src/win32guest/services/winsock_startup.cpp
   src/win32guest/text/code_page.cpp
   src/win32guest/time/calendar.cpp
   src/win32guest/time/guest_clock.cpp
 )
+# WinHTTP runs over libcurl.
+find_package(CURL 7.85 QUIET)
+if(NOT CURL_FOUND)
+  message(FATAL_ERROR "libcurl 7.85 or newer with headers is required: sudo dnf install libcurl-devel (Fedora), "
+                      "sudo apt install libcurl4-openssl-dev (Debian/Ubuntu), brew install curl (macOS)")
+endif()
 add_library(win32guest::win32guest ALIAS win32guest)
 target_include_directories(win32guest PUBLIC src)
-target_link_libraries(win32guest PUBLIC x86port_runtime lucent::lucent)
+target_link_libraries(win32guest PUBLIC x86port_runtime lucent::lucent PRIVATE CURL::libcurl)
 target_compile_options(win32guest PRIVATE -Wall -Wextra -Werror)

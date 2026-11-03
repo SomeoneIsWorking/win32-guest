@@ -2,7 +2,7 @@
 
 Dependency direction: `services -> process -> loader, files, com, net, memory, text, time, user
 -> kernel, image, imports, abi -> x86port`; `files` builds its handles on `kernel::KernelObject`. Lucent (logging, text) may be used anywhere; nothing reads the
-environment.
+environment. `net` links libcurl.
 
 | Module | Owns | Entry point |
 |---|---|---|
@@ -26,6 +26,8 @@ environment.
 | `kernel/sync_objects` | events, recursive mutexes, semaphores, SRW locks, thread objects with their suspend count | `kernel::Event`, `kernel::Mutex`, `kernel::Semaphore`, `kernel::SrwLock`, `kernel::Thread` |
 | `kernel/address_objects` | host objects for guest structures named by address (CRITICAL_SECTION, SRWLOCK) | `kernel::AddressObjects` |
 | `kernel/processors` | the processor count and affinity mask the guest sees | `kernel::guest_processors` |
+| `kernel/processor_clocks` | each host processor's maximum, current and limit clock (Linux cpufreq, else /proc/cpuinfo) | `kernel::processor_clocks` |
+| `kernel/power_supply` | the host's system power source: AC, system battery (device batteries excluded), capacity and rate | `kernel::host_power_supply` |
 | `kernel/handle_table`, `kernel/object_namespace` | guest handles to kernel objects; named objects | `kernel::HandleTable`, `kernel::ObjectNamespace` |
 | `files/path_map` | guest drive mounts to host paths, case-insensitively, and back; each mount read-only unless the port marks it writable; GetFullPathName's rule | `files::PathMap`, `files::full_path` |
 | `files/host_file` | an open file or directory handle over a host file: create dispositions, reads, writes, seeks, truncation, status and file times | `files::HostFile` |
@@ -34,10 +36,12 @@ environment.
 | `files/directory_search` | a FindFirstFile handle: one directory's matching entries in NTFS order, with "." and ".." off a drive root; FindFirstFile's wildcard rule | `files::DirectorySearch`, `files::WildcardPattern` |
 | `com/apartments` | each thread's COM initialisation count and apartment model | `com::Apartments` |
 | `net/winsock` | the Winsock start-up count | `net::Winsock` |
+| `net/http_transfer` | one HTTP or HTTPS exchange over the host network through libcurl: WinHTTP's redirect policy, no content decoding, the host's certificate store, failures in WinHTTP's terms | `net::perform` |
+| `net/winhttp_handles` | WinHTTP session, connection and request handles and a request's state: sent, body arriving, answered, read | `net::HttpSession`, `net::HttpRequest` |
 | `text/code_page` | code pages 1252, 437 and UTF-8 to and from UTF-16 | `text::to_utf16`, `text::from_utf16` |
 | `time/` | the process clock (file time, 10 MHz counter, ticks); SYSTEMTIME and the host time zone offset | `time::GuestClock`, `time::to_system_time` |
 | `user/desktop` | the monitor size and cursor position | `user::Desktop` |
 | `services/guest_buffers` | the Win32 buffer conventions services share: character buffers, text conversions, guest scalars | `services::copy_narrow`, `services::load32` |
 | `services/guest_files` | a file service's path argument resolved to its mount, the missing-path error, the read-only refusal, file attributes and WIN32_FILE_ATTRIBUTE_DATA | `services::resolve_path`, `services::may_write` |
-| `services/kernel32_*`, `services/user32_*`, `services/shell32_*`, `services/ole32_*`, `services/winsock_*` | host services, one file per DLL concern | each file's `<dll>_<concern>()` |
+| `services/kernel32_*`, `services/user32_*`, `services/shell32_*`, `services/ole32_*`, `services/oleaut32_*`, `services/winsock_*`, `services/winhttp_*`, `services/powrprof_*` | host services, one file per DLL concern | each file's `<dll>_<concern>()` |
 | `services/standard_catalog` | every service file, in one catalog | `services::standard_catalog` |
