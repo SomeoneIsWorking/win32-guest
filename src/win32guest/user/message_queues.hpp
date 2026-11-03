@@ -1,12 +1,14 @@
 #pragma once
 
 #include "win32guest/user/geometry.hpp"
+#include "win32guest/user/host_keys.hpp"
 
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
 #include <map>
 #include <optional>
+#include <vector>
 
 namespace win32guest::user {
 
@@ -43,8 +45,19 @@ public:
   // takes it off the queue.
   std::optional<Message> take(const MessageFilter &filter, bool remove);
 
+  // Host key changes waiting for this thread's low-level keyboard hooks.
+  void queue_hooked_key(const KeyChange &change) {
+    hooked_keys_.push_back(change);
+  }
+  std::vector<KeyChange> take_hooked_keys() {
+    std::vector<KeyChange> keys(hooked_keys_.begin(), hooked_keys_.end());
+    hooked_keys_.clear();
+    return keys;
+  }
+
 private:
   std::deque<Message> posted_;
+  std::deque<KeyChange> hooked_keys_;
   std::optional<std::uint32_t> quit_;
 };
 
@@ -61,6 +74,10 @@ public:
   }
   void post_quit(std::uint32_t thread, std::uint32_t code) {
     of(thread).post_quit(code);
+    posted_.notify_all();
+  }
+  void queue_hooked_key(std::uint32_t thread, const KeyChange &change) {
+    of(thread).queue_hooked_key(change);
     posted_.notify_all();
   }
   // Ends every wait(), as the process exit does.

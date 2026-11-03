@@ -18,6 +18,9 @@ using AccessSettings = std::array<std::uint32_t, 5>;
 // guest reads and sets it through USER32.
 class Desktop {
 public:
+  // The one monitor's HMONITOR, apart from the USER handles windows and icons take.
+  static constexpr std::uint32_t kMonitor = 0x00010001;
+
   Desktop(std::int32_t width, std::int32_t height) : width_(width), height_(height), cursor_{width / 2, height / 2} {}
 
   [[nodiscard]] std::int32_t width() const {
@@ -25,6 +28,10 @@ public:
   }
   [[nodiscard]] std::int32_t height() const {
     return height_;
+  }
+  // The monitor in screen coordinates; with no taskbar it is also the work area.
+  [[nodiscard]] Rect screen() const {
+    return {0, 0, width_, height_};
   }
   [[nodiscard]] Point cursor() const {
     return cursor_;

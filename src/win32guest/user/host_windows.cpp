@@ -126,6 +126,12 @@ HostInput HostWindows::take_events() {
     case SDL_EVENT_WINDOW_RESTORED:
       input.windows.push_back({HostEvent::Kind::Restored, window.windowID, value});
       break;
+    case SDL_EVENT_KEY_DOWN:
+    case SDL_EVENT_KEY_UP:
+      if (const std::optional<WindowsKey> key = windows_key(event.key.scancode)) {
+        input.keys.push_back({.key = *key, .pressed = event.key.down, .repeat = event.key.repeat});
+      }
+      break;
     case SDL_EVENT_MOUSE_MOTION:
       take_motion(event.motion, input);
       break;

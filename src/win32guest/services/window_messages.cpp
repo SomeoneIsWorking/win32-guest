@@ -2,6 +2,7 @@
 
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
+#include "win32guest/services/keyboard_input.hpp"
 
 #include <array>
 #include <format>
@@ -64,6 +65,11 @@ user::Message stamped(process::Process &process, user::Message message) {
   return message;
 }
 
+void post_message(process::Process &process, std::uint32_t thread, const user::Message &message) {
+  process.message_queues().post(thread, stamped(process, message));
+  process.host_windows().wake();
+}
+
 std::uint32_t send_message(process::Process &process, std::uint32_t thread, const user::Message &message) {
   const std::shared_ptr<user::Window> window = process.windows().get(message.window);
   if (!window) {
@@ -87,6 +93,10 @@ bool destroy_window(process::Process &process, std::uint32_t thread, std::uint32
   static_cast<void>(send_message(process, thread, {.window = window, .message = kWmDestroy}));
   static_cast<void>(send_message(process, thread, {.window = window, .message = kWmNcDestroy}));
   return process.windows().remove(window);
+}
+
+user::ScanCode scan_code_of(std::uint32_t lparam) {
+  return {.code = static_cast<std::uint8_t>((lparam >> 16) & 0xffU), .extended = (lparam & (1U << 24)) != 0};
 }
 
 void deliver_host_events(process::Process &process, std::uint32_t thread) {
@@ -139,6 +149,9 @@ void deliver_host_events(process::Process &process, std::uint32_t thread) {
     case user::HostEvent::Kind::Restored:
       break;
     }
+  }
+  for (const user::KeyChange &change : input.keys) {
+    route_key(process, change);
   }
   const auto time = static_cast<std::uint32_t>(process.clock().tick_count());
   for (user::MouseChange change : input.mouse) {

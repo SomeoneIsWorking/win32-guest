@@ -116,6 +116,42 @@ void leave_critical_section(abi::GuestCall &call, process::Process &process) {
   call.ret(0);
 }
 
+// The INIT_ONCE word: its low two bits are the state, the rest the context a completed
+// initialisation stored.
+constexpr std::uint32_t kInitOnceStateMask = 0x3;
+constexpr std::uint32_t kInitOnceDone = 0x2;
+
+// (INIT_ONCE, callback, parameter, context out). The first caller runs callback(INIT_ONCE,
+// parameter, context) holding the INIT_ONCE's gate, so later callers wait for it; a callback that
+// fails leaves the INIT_ONCE for the next caller to try.
+void init_once_execute_once(abi::GuestCall &call, process::Process &process) {
+  const std::uint32_t once = call.arg(0);
+  const std::uint32_t callback = call.arg(1);
+  const std::uint32_t parameter = call.arg(2);
+  const std::uint32_t context_out = call.arg(3);
+  const std::uint32_t self = call.thread_id();
+  const auto gate = process.init_onces().at(once);
+  acquire(call, process, *gate);
+  std::uint32_t word = load32(call.memory(), once);
+  bool done = (word & kInitOnceStateMask) == kInitOnceDone;
+  if (!done) {
+    process::GuestThread &guest = process.threads().running(self);
+    const process::GuestThread::StackBlock context(guest, std::array<std::uint8_t, 4>{});
+    done = guest.call(callback, std::array{once, parameter, context.address()}) != 0;
+    if (done) {
+      word = (load32(call.memory(), context.address()) & ~kInitOnceStateMask) | kInitOnceDone;
+      store32(call.memory(), once, word);
+    }
+  }
+  static_cast<void>(process.dispatcher().change([&](const kernel::Held &held) {
+    return gate->release(held, self);
+  }));
+  if (done && context_out != 0) {
+    store32(call.memory(), context_out, word & ~kInitOnceStateMask);
+  }
+  call.ret(done ? 1 : 0);
+}
+
 void delete_critical_section(abi::GuestCall &call, process::Process &process) {
   process.critical_sections().reset(call.arg(0));
   call.ret(0);
@@ -173,6 +209,7 @@ constexpr std::array kServices{
         {"kernel32.dll", "InitializeCriticalSectionAndSpinCount"}, initialize_critical_section_and_spin_count, 2},
     imports::Service{{"kernel32.dll", "InitializeCriticalSectionEx"}, initialize_critical_section_ex, 3},
     imports::Service{{"kernel32.dll", "EnterCriticalSection"}, enter_critical_section, 1},
+    imports::Service{{"kernel32.dll", "InitOnceExecuteOnce"}, init_once_execute_once, 4},
     imports::Service{{"kernel32.dll", "TryEnterCriticalSection"}, try_enter_critical_section, 1},
     imports::Service{{"kernel32.dll", "LeaveCriticalSection"}, leave_critical_section, 1},
     imports::Service{{"kernel32.dll", "DeleteCriticalSection"}, delete_critical_section, 1},

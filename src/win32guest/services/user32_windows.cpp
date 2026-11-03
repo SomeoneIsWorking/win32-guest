@@ -209,6 +209,39 @@ void destroy_window_service(abi::GuestCall &call, Process &process) {
   call.ret(1);
 }
 
+// ShowWindow's rule: the window's visibility, minimized state and activation after `command`.
+// Whether the window was visible before.
+bool show(Process &process, std::uint32_t thread, std::uint32_t handle, user::Window &window, std::uint32_t command) {
+  const bool was_visible = window.visible();
+  const bool was_iconic = window.iconic();
+  const bool minimize = command == kSwShowMinimized || command == kSwMinimize || command == kSwShowMinNoActive ||
+                        command == kSwForceMinimize;
+  const bool restore = command == kSwShowNormal || command == kSwRestore || command == kSwShowDefault;
+  const bool activates = command != kSwHide && command != kSwShowNoActivate && command != kSwMinimize &&
+                         command != kSwShowMinNoActive && command != kSwShowNa && command != kSwForceMinimize;
+  std::uint32_t style = command == kSwHide ? window.style() & ~user::kWsVisible : window.style() | user::kWsVisible;
+  if (minimize) {
+    style |= user::kWsMinimize;
+  } else if (restore) {
+    style &= ~user::kWsMinimize;
+  }
+  if (window.visible() != ((style & user::kWsVisible) != 0)) {
+    static_cast<void>(send_message(
+        process, thread, {.window = handle, .message = kWmShowWindow, .wparam = command == kSwHide ? 0U : 1U}));
+  }
+  window.set_style(style);
+  sync_host(process, window);
+  if (window.iconic() != was_iconic) {
+    send_geometry(process, thread, handle, window);
+  }
+  if (activates) {
+    activate(process, thread, handle);
+  } else if (command == kSwHide && process.windows().role(user::WindowRole::Active) == handle) {
+    activate(process, thread, 0);
+  }
+  return was_visible;
+}
+
 // (window, command): whether the window was visible before.
 void show_window(abi::GuestCall &call, Process &process) {
   const std::shared_ptr<user::Window> window = window_arg(call, process, 0);
@@ -216,37 +249,18 @@ void show_window(abi::GuestCall &call, Process &process) {
     call.ret(0);
     return;
   }
-  const std::uint32_t handle = call.arg(0);
-  const std::uint32_t thread = call.thread_id();
-  const std::uint32_t command = call.arg(1);
-  const bool was_visible = window->visible();
-  const bool was_iconic = window->iconic();
-  const bool minimize = command == kSwShowMinimized || command == kSwMinimize || command == kSwShowMinNoActive ||
-                        command == kSwForceMinimize;
-  const bool restore = command == kSwShowNormal || command == kSwRestore || command == kSwShowDefault;
-  const bool activates = command != kSwHide && command != kSwShowNoActivate && command != kSwMinimize &&
-                         command != kSwShowMinNoActive && command != kSwShowNa && command != kSwForceMinimize;
-  std::uint32_t style = command == kSwHide ? window->style() & ~user::kWsVisible : window->style() | user::kWsVisible;
-  if (minimize) {
-    style |= user::kWsMinimize;
-  } else if (restore) {
-    style &= ~user::kWsMinimize;
+  call.ret(show(process, call.thread_id(), call.arg(0), *window, call.arg(1)) ? 1 : 0);
+}
+
+// The window moved to `rect` in screen coordinates; WM_SIZE and WM_MOVE when it changed.
+void move(Process &process, std::uint32_t thread, std::uint32_t handle, user::Window &window, user::Rect rect) {
+  const user::Rect before = window.rect();
+  window.place(rect);
+  sync_host(process, window);
+  if (before.left != rect.left || before.top != rect.top || before.width() != rect.width() ||
+      before.height() != rect.height()) {
+    send_geometry(process, thread, handle, window);
   }
-  if (window->visible() != ((style & user::kWsVisible) != 0)) {
-    static_cast<void>(send_message(
-        process, thread, {.window = handle, .message = kWmShowWindow, .wparam = command == kSwHide ? 0U : 1U}));
-  }
-  window->set_style(style);
-  sync_host(process, *window);
-  if (window->iconic() != was_iconic) {
-    send_geometry(process, thread, handle, *window);
-  }
-  if (activates) {
-    activate(process, thread, handle);
-  } else if (command == kSwHide && process.windows().role(user::WindowRole::Active) == handle) {
-    activate(process, thread, 0);
-  }
-  call.ret(was_visible ? 1 : 0);
 }
 
 // (window): nothing is invalid, as no window paints through GDI.
@@ -340,21 +354,63 @@ void set_window_pos(abi::GuestCall &call, Process &process) {
                 rect.width(),
                 rect.height(),
                 flags);
-  const user::Rect before = window->rect();
-  window->place(rect);
   if ((flags & kSwpShowWindow) != 0) {
     window->set_style(window->style() | user::kWsVisible);
   } else if ((flags & kSwpHideWindow) != 0) {
     window->set_style(window->style() & ~user::kWsVisible);
   }
-  sync_host(process, *window);
-  if (before.left != rect.left || before.top != rect.top || before.width() != rect.width() ||
-      before.height() != rect.height()) {
-    send_geometry(process, thread, handle, *window);
-  }
+  move(process, thread, handle, *window, rect);
   if ((flags & kSwpShowWindow) != 0 && (flags & kSwpNoActivate) == 0) {
     activate(process, thread, handle);
   }
+  call.ret(1);
+}
+
+// WINDOWPLACEMENT: length, flags, showCmd, ptMinPosition, ptMaxPosition, rcNormalPosition.
+constexpr std::uint32_t kPlacementBytes = 44;
+constexpr std::uint32_t kPlacementNormal = 28;
+
+// (window, WINDOWPLACEMENT). With the work area the whole screen, workspace coordinates are screen
+// coordinates; no window is maximized and none has kept a minimized or maximized position.
+void get_window_placement(abi::GuestCall &call, Process &process) {
+  const std::shared_ptr<user::Window> window = window_arg(call, process, 0);
+  const std::uint32_t placement = call.arg(1);
+  if (!window) {
+    call.ret(0);
+    return;
+  }
+  const memory::AddressSpace &memory = call.memory();
+  if (load32(memory, placement) != kPlacementBytes) {
+    call.set_last_error(kErrorInvalidParameter);
+    call.ret(0);
+    return;
+  }
+  store32(memory, placement + 4, 0);
+  store32(memory, placement + 8, window->iconic() ? kSwShowMinimized : kSwShowNormal);
+  store_point(memory, placement + 12, {-1, -1});
+  store_point(memory, placement + 20, {-1, -1});
+  store_rect(memory, placement + kPlacementNormal, window->rect());
+  call.ret(1);
+}
+
+// (window, WINDOWPLACEMENT): the normal rectangle, then showCmd as ShowWindow takes it.
+void set_window_placement(abi::GuestCall &call, Process &process) {
+  const std::shared_ptr<user::Window> window = window_arg(call, process, 0);
+  const std::uint32_t placement = call.arg(1);
+  if (!window) {
+    call.ret(0);
+    return;
+  }
+  const memory::AddressSpace &memory = call.memory();
+  if (load32(memory, placement) != kPlacementBytes) {
+    call.set_last_error(kErrorInvalidParameter);
+    call.ret(0);
+    return;
+  }
+  const std::uint32_t handle = call.arg(0);
+  const std::uint32_t thread = call.thread_id();
+  move(process, thread, handle, *window, load_rect(memory, placement + kPlacementNormal));
+  static_cast<void>(show(process, thread, handle, *window, load32(memory, placement + 8)));
   call.ret(1);
 }
 
@@ -519,6 +575,8 @@ constexpr std::array kServices{
     imports::Service{{"user32.dll", "GetWindowRect"}, get_window_rect, 2},
     imports::Service{{"user32.dll", "GetClientRect"}, get_client_rect, 2},
     imports::Service{{"user32.dll", "SetWindowPos"}, set_window_pos, 7},
+    imports::Service{{"user32.dll", "GetWindowPlacement"}, get_window_placement, 2},
+    imports::Service{{"user32.dll", "SetWindowPlacement"}, set_window_placement, 2},
     imports::Service{{"user32.dll", "AdjustWindowRect"}, adjust_window_rect, 3},
     imports::Service{{"user32.dll", "SetWindowTextW"}, set_window_text_w, 2},
     imports::Service{{"user32.dll", "ClientToScreen"}, client_to_screen, 2},

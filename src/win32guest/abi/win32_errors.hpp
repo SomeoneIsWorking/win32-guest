@@ -43,6 +43,7 @@ inline constexpr std::uint32_t kErrorInvalidWindowHandle = 1400;
 inline constexpr std::uint32_t kErrorCannotFindWndClass = 1407;
 inline constexpr std::uint32_t kErrorClassAlreadyExists = 1410;
 inline constexpr std::uint32_t kErrorClassDoesNotExist = 1411;
+inline constexpr std::uint32_t kErrorInvalidHookHandle = 1404;
 inline constexpr std::uint32_t kErrorInvalidIndex = 1413;
 inline constexpr std::uint32_t kErrorInvalidThreadId = 1444;
 inline constexpr std::uint32_t kErrorResourceTypeNotFound = 1813;

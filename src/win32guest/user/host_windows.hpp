@@ -1,6 +1,7 @@
 #pragma once
 
 #include "win32guest/user/geometry.hpp"
+#include "win32guest/user/host_keys.hpp"
 #include "win32guest/user/raw_mouse.hpp"
 
 #include <cstdint>
@@ -26,10 +27,11 @@ struct HostEvent {
   Point value;          // the new position or client size
 };
 
-// What the host reported since the last take: window events, then the mouse's changes. The
-// mouse changes' times are left for the receiver to stamp.
+// What the host reported since the last take: window events, key changes in order, then the
+// mouse's changes. The mouse changes' times are left for the receiver to stamp.
 struct HostInput {
   std::vector<HostEvent> windows;
+  std::vector<KeyChange> keys;
   std::vector<MouseChange> mouse;
 };
 

@@ -35,6 +35,26 @@ void set_cursor_pos(abi::GuestCall &call, process::Process &process) {
   call.ret(1);
 }
 
+// GetKeyState and GetAsyncKeyState's SHORT: the high bit while down, bit 0 while toggled.
+std::uint32_t key_state(const user::KeyStates &keys, std::uint32_t virtual_key, bool toggle) {
+  if (virtual_key > 0xff) {
+    return 0;
+  }
+  const auto key = static_cast<std::uint8_t>(virtual_key);
+  const std::uint32_t down = keys.down(key) ? 0xffff8000U : 0U;
+  return down | (toggle && keys.toggled(key) ? 1U : 0U);
+}
+
+// (virtual key): the state as of the key messages the guest has taken.
+void get_key_state(abi::GuestCall &call, process::Process &process) {
+  call.ret(key_state(process.keyboard().synchronized, call.arg(0), true));
+}
+
+// (virtual key): the state the host reports now.
+void get_async_key_state(abi::GuestCall &call, process::Process &process) {
+  call.ret(key_state(process.keyboard().async, call.arg(0), false));
+}
+
 void get_system_metrics(abi::GuestCall &call, process::Process &process) {
   const user::Desktop &desktop = process.desktop();
   std::int32_t value = 0;
@@ -132,6 +152,8 @@ void system_parameters_info(abi::GuestCall &call, process::Process &process) {
 constexpr std::array kServices{
     imports::Service{{"user32.dll", "GetCursorPos"}, get_cursor_pos, 1},
     imports::Service{{"user32.dll", "SetCursorPos"}, set_cursor_pos, 2},
+    imports::Service{{"user32.dll", "GetKeyState"}, get_key_state, 1},
+    imports::Service{{"user32.dll", "GetAsyncKeyState"}, get_async_key_state, 1},
     imports::Service{{"user32.dll", "GetSystemMetrics"}, get_system_metrics, 1},
     imports::Service{{"user32.dll", "SystemParametersInfoA"}, system_parameters_info, 4},
     imports::Service{{"user32.dll", "SystemParametersInfoW"}, system_parameters_info, 4},

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "win32guest/memory/address_space.hpp"
+#include "win32guest/user/host_keys.hpp"
 #include "win32guest/user/message_queues.hpp"
 #include "win32guest/user/window_classes.hpp"
 
@@ -32,6 +33,12 @@ inline constexpr std::uint32_t kWmNcCreate = 0x0081;
 inline constexpr std::uint32_t kWmNcDestroy = 0x0082;
 inline constexpr std::uint32_t kWmNcCalcSize = 0x0083;
 inline constexpr std::uint32_t kWmNcActivate = 0x0086;
+inline constexpr std::uint32_t kWmKeyDown = 0x0100;
+inline constexpr std::uint32_t kWmKeyUp = 0x0101;
+inline constexpr std::uint32_t kWmChar = 0x0102;
+inline constexpr std::uint32_t kWmSysKeyDown = 0x0104;
+inline constexpr std::uint32_t kWmSysKeyUp = 0x0105;
+inline constexpr std::uint32_t kWmSysChar = 0x0106;
 inline constexpr std::uint32_t kWmSysCommand = 0x0112;
 
 inline constexpr std::uint32_t kSizeRestored = 0;
@@ -55,6 +62,8 @@ user::ClassKey class_key(const memory::AddressSpace &memory, std::uint32_t addre
 
 // A MSG stamped with the time and cursor position, as the queue records it.
 user::Message stamped(process::Process &process, user::Message message);
+// PostMessage's queueing: stamped onto `thread`'s queue, waking its wait wherever it waits.
+void post_message(process::Process &process, std::uint32_t thread, const user::Message &message);
 
 // SendMessage: the window's procedure, called in guest code on `thread`, which must own the window.
 // 0 for a window that no longer exists.
@@ -70,8 +79,12 @@ void activate(process::Process &process, std::uint32_t thread, std::uint32_t win
 // SetFocus: WM_KILLFOCUS to the window losing it and WM_SETFOCUS to `window` (0: none).
 void set_focus(process::Process &process, std::uint32_t thread, std::uint32_t window);
 
+// The scan code a key message's lParam names.
+user::ScanCode scan_code_of(std::uint32_t lparam);
+
 // Each host window event since the last delivery, as the messages Windows sends for it, to the
-// windows `thread` owns; then the host mouse's changes to the raw mouse.
+// windows `thread` owns; each host key change to the keyboard input; then the host mouse's
+// changes to the raw mouse.
 void deliver_host_events(process::Process &process, std::uint32_t thread);
 
 } // namespace win32guest::services

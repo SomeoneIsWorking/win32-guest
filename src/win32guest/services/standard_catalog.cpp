@@ -29,8 +29,10 @@
 #include "win32guest/services/shell32_folders.hpp"
 #include "win32guest/services/user32_classes.hpp"
 #include "win32guest/services/user32_devices.hpp"
+#include "win32guest/services/user32_hooks.hpp"
 #include "win32guest/services/user32_input.hpp"
 #include "win32guest/services/user32_messages.hpp"
+#include "win32guest/services/user32_monitors.hpp"
 #include "win32guest/services/user32_resources.hpp"
 #include "win32guest/services/user32_windows.hpp"
 #include "win32guest/services/winhttp_client.hpp"
@@ -72,8 +74,10 @@ imports::Catalog standard_catalog() {
   catalog.add(shell32_folders());
   catalog.add(user32_classes());
   catalog.add(user32_devices());
+  catalog.add(user32_hooks());
   catalog.add(user32_input());
   catalog.add(user32_messages());
+  catalog.add(user32_monitors());
   catalog.add(user32_resources());
   catalog.add(user32_windows());
   catalog.add(winmm_time());

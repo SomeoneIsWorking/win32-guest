@@ -3,6 +3,7 @@
 #include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
+#include "win32guest/services/keyboard_input.hpp"
 #include "win32guest/services/window_messages.hpp"
 
 #include <array>
@@ -16,8 +17,10 @@ using process::Process;
 
 constexpr std::uint32_t kPmRemove = 0x0001;
 constexpr std::uint32_t kHwndBroadcast = 0xffff;
-constexpr std::uint32_t kWmKeyDown = 0x0100;
-constexpr std::uint32_t kWmSysKeyDown = 0x0104;
+constexpr std::uint8_t kVkShift = 0x10;
+constexpr std::uint8_t kVkControl = 0x11;
+constexpr std::uint8_t kVkCapital = 0x14;
+constexpr std::uint8_t kVkRightMenu = 0xa5;
 constexpr std::uint32_t kMaActivate = 1;
 
 void store_message(const memory::AddressSpace &memory, std::uint32_t address, const user::Message &message) {
@@ -40,18 +43,26 @@ user::Message load_message(const memory::AddressSpace &memory, std::uint32_t add
   };
 }
 
-// The calling thread's next message the filter passes, after the host events are delivered.
+bool is_key_message(std::uint32_t message) {
+  return message == kWmKeyDown || message == kWmKeyUp || message == kWmSysKeyDown || message == kWmSysKeyUp;
+}
+
+// The calling thread's next message the filter passes, after the host events are delivered and
+// its keyboard hooks have run. A key message taken off the queue moves the message-synchronized key
+// state.
 std::optional<user::Message>
 next_message(Process &process, std::uint32_t thread, const user::MessageFilter &filter, bool remove) {
   if (thread == process.threads().main().id()) {
     deliver_host_events(process, thread);
   }
-  return process.message_queues().of(thread).take(filter, remove);
-}
-
-void post(Process &process, std::uint32_t thread, const user::Message &message) {
-  process.message_queues().post(thread, stamped(process, message));
-  process.host_windows().wake();
+  run_keyboard_hooks(process, thread);
+  std::optional<user::Message> message = process.message_queues().of(thread).take(filter, remove);
+  if (message && remove && is_key_message(message->message)) {
+    const user::ScanCode scan = scan_code_of(message->lparam);
+    const bool down = message->message == kWmKeyDown || message->message == kWmSysKeyDown;
+    process.keyboard().synchronized.press(user::side_key(static_cast<std::uint8_t>(message->wparam), scan), down);
+  }
+  return message;
 }
 
 // Until a message may have arrived for `thread`, with the guest lock released.
@@ -97,13 +108,33 @@ void get_message_w(abi::GuestCall &call, Process &process) {
   }
 }
 
-// (msg): no key messages arrive yet, so nothing is translated.
-void translate_message(abi::GuestCall &call, Process & /*process*/) {
-  const std::uint32_t message = load32(call.memory(), call.arg(0) + 4);
-  if (message >= kWmKeyDown && message <= kWmSysKeyDown + 1) {
-    throw std::runtime_error(std::format("TranslateMessage of key message {:#x} is not modelled", message));
+// (msg): a key-down's character, as the host keyboard layout types it under the synchronized
+// modifier state, posted as WM_CHAR or WM_SYSCHAR. Nonzero for every key message.
+void translate_message(abi::GuestCall &call, Process &process) {
+  const user::Message message = load_message(call.memory(), call.arg(0));
+  if (!is_key_message(message.message)) {
+    call.ret(0);
+    return;
   }
-  call.ret(0);
+  const std::shared_ptr<user::Window> window = process.windows().get(message.window);
+  if (window && (message.message == kWmKeyDown || message.message == kWmSysKeyDown)) {
+    const user::KeyStates &keys = process.keyboard().synchronized;
+    const user::ScanCode scan = scan_code_of(message.lparam);
+    const std::optional<char16_t> character = user::key_character(scan,
+                                                                  {.shift = keys.down(kVkShift),
+                                                                   .caps_lock = keys.toggled(kVkCapital),
+                                                                   .control = keys.down(kVkControl),
+                                                                   .alt_graph = keys.down(kVkRightMenu)});
+    if (character) {
+      post_message(process,
+                   window->thread(),
+                   {.window = message.window,
+                    .message = message.message == kWmKeyDown ? kWmChar : kWmSysChar,
+                    .wparam = *character,
+                    .lparam = message.lparam});
+    }
+  }
+  call.ret(1);
 }
 
 // (msg): the window procedure's result.
@@ -120,7 +151,7 @@ void post_message_w(abi::GuestCall &call, Process &process) {
     throw std::runtime_error(std::format("PostMessage({:#x}) to every window is not modelled", message.message));
   }
   if (message.window == 0) {
-    post(process, call.thread_id(), message);
+    post_message(process, call.thread_id(), message);
     call.ret(1);
     return;
   }
@@ -130,7 +161,7 @@ void post_message_w(abi::GuestCall &call, Process &process) {
     call.ret(0);
     return;
   }
-  post(process, window->thread(), message);
+  post_message(process, window->thread(), message);
   call.ret(1);
 }
 
@@ -141,7 +172,7 @@ void post_thread_message_w(abi::GuestCall &call, Process &process) {
     call.ret(0);
     return;
   }
-  post(process, call.arg(0), {.message = call.arg(1), .wparam = call.arg(2), .lparam = call.arg(3)});
+  post_message(process, call.arg(0), {.message = call.arg(1), .wparam = call.arg(2), .lparam = call.arg(3)});
   call.ret(1);
 }
 

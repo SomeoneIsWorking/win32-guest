@@ -52,7 +52,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `text/caseless` | Windows's caseless name order (environment variables, registry names) | `text::CaselessLess` |
 | `text/code_page` | code pages 1252, 437 and UTF-8 to and from UTF-16 | `text::to_utf16`, `text::from_utf16` |
 | `time/` | the process clock (file time, 10 MHz counter, ticks); SYSTEMTIME and the host time zone offset | `time::GuestClock`, `time::to_system_time` |
-| `user/desktop`, `user/geometry` | the monitor size, the cursor position and the accessibility shortcut settings; POINT and RECT | `user::Desktop`, `user::Rect` |
+| `user/desktop`, `user/geometry` | the one monitor (its HMONITOR and rectangle, which is also the work area), the cursor position and the accessibility shortcut settings; POINT and RECT | `user::Desktop`, `user::Rect` |
 | `user/user_handles` | USER handles (HWND, HICON, HCURSOR), a namespace apart from kernel handles | `user::UserHandles` |
 | `user/icons` | LoadIcon and LoadCursor's shared handles, one per resource or stock ID | `user::Icons` |
 | `user/window_classes` | registered window classes by caseless name and by atom | `user::WindowClasses` |
@@ -61,11 +61,15 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `user/device_notifications` | RegisterDeviceNotification registrations, as USER handles | `user::DeviceNotification` |
 | `user/message_queues` | each thread's posted messages and quit request; the wait a poster wakes | `user::MessageQueues` |
 | `user/host_windows` | SDL3 video on the main thread: host windows (unmapped in hidden mode), sized to the guest client area and placed by the host, their window events and the mouse's motion, wheel and button changes, the event wait and its wake | `user::HostWindows` |
+| `user/host_keys` | SDL scancodes to Windows virtual keys and set-1 scan codes (a 104/105-key keyboard, NumLock-on numpad); a key's character under the host layout and the modifiers, as TranslateMessage gives it | `user::windows_key`, `user::key_character` |
+| `user/keyboard_state` | the 256 key-state bytes (down, toggled), a side's modifier moving its two-sided key; the asynchronous state the host moves and the one the guest's taken key messages move | `user::Keyboard`, `user::KeyStates` |
+| `user/keyboard_hooks` | WH_KEYBOARD_LL hooks as USER handles, each with its procedure and installing thread; the chain, newest first | `user::KeyboardHooks`, `user::KeyboardHook` |
 | `user/raw_mouse` | the host mouse's changes, numbered in order, fanned out to the sinks listening | `user::RawMouse`, `user::MouseSink` |
 | `dinput/mouse_format` | a guest DIDATAFORMAT matched against the system mouse's objects (three relative axes, five buttons) as DirectInput matches them | `dinput::load_mouse_format` |
 | `dinput/mouse_device` | GUID_SysMouse: data format, buffer size, cooperative level, foreground-bound acquisition listening to the raw mouse, buffered records with overflow, input lost on leaving the foreground; exclusive mode, absolute axes and immediate state are not modelled | `dinput::MouseDevice` |
 | `dinput/direct_input_objects` | the guest's IDirectInput8W and device objects with their reference counts | `dinput::DirectInputObjects` |
-| `services/window_messages` | SendMessage on the owning thread, DestroyWindow's messages, activation and focus messages, host window events as the messages Windows sends and host mouse changes to the raw mouse, guest RECT, POINT and class arguments | `services::send_message`, `services::deliver_host_events` |
+| `services/window_messages` | SendMessage on the owning thread, DestroyWindow's messages, activation and focus messages, host window events as the messages Windows sends, host key changes to `keyboard_input`, host mouse changes to the raw mouse, PostMessage's queueing, guest RECT, POINT and class arguments | `services::send_message`, `services::deliver_host_events` |
+| `services/keyboard_input` | a host key change to the guest: queued for the first low-level hook's thread and passed through the chain there (KBDLLHOOKSTRUCT on its stack) inside its message retrieval, or straight on; a key no hook eats moves the key state and is posted as WM_KEY*/WM_SYSKEY* to the focus window, or the active window when none has focus | `services::route_key`, `services::run_keyboard_hooks` |
 | `services/resource_arguments` | the HMODULE and resource name or ID arguments FindResource, LoadIcon and LoadCursor share | `services::resource_key` |
 | `services/guest_buffers` | the Win32 buffer conventions services share: character buffers, text conversions, guest scalars | `services::copy_narrow`, `services::load32` |
 | `services/named_objects` | the Create*/Open* name argument and the rule that a named create opens the live object with ERROR_ALREADY_EXISTS | `services::object_name`, `services::create_object` |

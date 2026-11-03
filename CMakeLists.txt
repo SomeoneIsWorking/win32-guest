@@ -72,6 +72,7 @@ add_library(win32guest STATIC
   src/win32guest/services/dinput8.cpp
   src/win32guest/services/guest_buffers.cpp
   src/win32guest/services/guest_files.cpp
+  src/win32guest/services/keyboard_input.cpp
   src/win32guest/services/kernel32_debug.cpp
   src/win32guest/services/kernel32_directories.cpp
   src/win32guest/services/kernel32_environment.cpp
@@ -102,8 +103,10 @@ add_library(win32guest STATIC
   src/win32guest/services/standard_catalog.cpp
   src/win32guest/services/user32_classes.cpp
   src/win32guest/services/user32_devices.cpp
+  src/win32guest/services/user32_hooks.cpp
   src/win32guest/services/user32_input.cpp
   src/win32guest/services/user32_messages.cpp
+  src/win32guest/services/user32_monitors.cpp
   src/win32guest/services/user32_resources.cpp
   src/win32guest/services/user32_windows.cpp
   src/win32guest/services/window_messages.cpp
@@ -118,6 +121,9 @@ add_library(win32guest STATIC
   src/win32guest/time/guest_clock.cpp
   src/win32guest/user/host_windows.cpp
   src/win32guest/user/icons.cpp
+  src/win32guest/user/host_keys.cpp
+  src/win32guest/user/keyboard_hooks.cpp
+  src/win32guest/user/keyboard_state.cpp
   src/win32guest/user/message_queues.cpp
   src/win32guest/user/raw_mouse.cpp
   src/win32guest/user/user_handles.cpp

@@ -29,6 +29,8 @@
 #include "win32guest/user/desktop.hpp"
 #include "win32guest/user/host_windows.hpp"
 #include "win32guest/user/icons.hpp"
+#include "win32guest/user/keyboard_hooks.hpp"
+#include "win32guest/user/keyboard_state.hpp"
 #include "win32guest/user/message_queues.hpp"
 #include "win32guest/user/raw_mouse.hpp"
 #include "win32guest/user/user_handles.hpp"
@@ -152,6 +154,12 @@ public:
   [[nodiscard]] dinput::DirectInputObjects &direct_input() {
     return direct_input_;
   }
+  [[nodiscard]] user::Keyboard &keyboard() {
+    return keyboard_;
+  }
+  [[nodiscard]] user::KeyboardHooks &keyboard_hooks() {
+    return keyboard_hooks_;
+  }
   [[nodiscard]] user::RawMouse &raw_mouse() {
     return raw_mouse_;
   }
@@ -187,6 +195,10 @@ public:
   // The host objects behind guest CRITICAL_SECTION and SRWLOCK structures.
   [[nodiscard]] kernel::AddressObjects<kernel::Mutex> &critical_sections() {
     return critical_sections_;
+  }
+  // Each INIT_ONCE's gate, held while its callback runs.
+  [[nodiscard]] kernel::AddressObjects<kernel::Mutex> &init_onces() {
+    return init_onces_;
   }
   [[nodiscard]] kernel::AddressObjects<kernel::SrwLock> &srw_locks() {
     return srw_locks_;
@@ -271,6 +283,7 @@ private:
   kernel::Dispatcher dispatcher_;
   kernel::AddressObjects<kernel::Mutex> critical_sections_;
   kernel::AddressObjects<kernel::SrwLock> srw_locks_;
+  kernel::AddressObjects<kernel::Mutex> init_onces_;
   kernel::HandleTable handles_;
   kernel::ObjectNamespace names_;
   Environment environment_;
@@ -282,6 +295,8 @@ private:
   user::WindowClasses window_classes_;
   user::MessageQueues message_queues_;
   user::RawMouse raw_mouse_;
+  user::Keyboard keyboard_;
+  user::KeyboardHooks keyboard_hooks_;
   dinput::DirectInputObjects direct_input_;
   net::Winsock winsock_;
   com::Apartments apartments_;
