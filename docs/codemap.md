@@ -47,6 +47,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `time/` | the process clock (file time, 10 MHz counter, ticks); SYSTEMTIME and the host time zone offset | `time::GuestClock`, `time::to_system_time` |
 | `user/desktop` | the monitor size and cursor position | `user::Desktop` |
 | `services/guest_buffers` | the Win32 buffer conventions services share: character buffers, text conversions, guest scalars | `services::copy_narrow`, `services::load32` |
+| `services/named_objects` | the Create*/Open* name argument and the rule that a named create opens the live object with ERROR_ALREADY_EXISTS | `services::object_name`, `services::create_object` |
 | `services/guest_files` | a file service's path argument resolved to its mount, the missing-path error, the read-only refusal, file attributes and WIN32_FILE_ATTRIBUTE_DATA | `services::resolve_path`, `services::may_write` |
 | `services/advapi32_*`, `services/kernel32_*`, `services/user32_*`, `services/shell32_*`, `services/ole32_*`, `services/oleaut32_*`, `services/winsock_*`, `services/winhttp_*`, `services/powrprof_*` | host services, one file per DLL concern | each file's `<dll>_<concern>()` |
 | `d3d9/bridge` (target `win32guest::d3d9`, DXVK native) | the guest's Direct3D 9: DXVK objects as guest proxies, `Direct3DCreate9` and each interface's slot table in vtable order | `d3d9::Bridge`, `d3d9::add_d3d9_services` |

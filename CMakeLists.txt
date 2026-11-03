@@ -82,6 +82,7 @@ add_library(win32guest STATIC
   src/win32guest/services/kernel32_time.cpp
   src/win32guest/services/kernel32_virtual_memory.cpp
   src/win32guest/services/ole32_runtime.cpp
+  src/win32guest/services/named_objects.cpp
   src/win32guest/services/oleaut32_strings.cpp
   src/win32guest/services/powrprof_power.cpp
   src/win32guest/services/shell32_command_line.cpp

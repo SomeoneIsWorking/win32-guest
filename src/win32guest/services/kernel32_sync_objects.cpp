@@ -4,6 +4,7 @@
 #include "win32guest/kernel/sync_objects.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
+#include "win32guest/services/named_objects.hpp"
 
 #include <array>
 #include <chrono>
@@ -25,42 +26,6 @@ constexpr std::uint32_t kWaitObject0 = 0;
 constexpr std::uint32_t kWaitTimeout = 0x102;
 constexpr std::uint32_t kWaitFailed = 0xffffffff;
 constexpr std::uint32_t kMaximumWaitObjects = 64;
-
-std::optional<std::u16string> object_name(abi::GuestCall &call, unsigned index, bool wide_strings) {
-  if (call.arg(index) == 0) {
-    return std::nullopt;
-  }
-  if (wide_strings) {
-    return call.wide_string_arg(index);
-  }
-  return wide(utf8_from_ansi(call.string_arg(index)));
-}
-
-// Create*: a new object, or with a name, the live object of that name and ERROR_ALREADY_EXISTS.
-template <class T, class Make>
-void create_object(abi::GuestCall &call,
-                   process::Process &process,
-                   const std::optional<std::u16string> &name,
-                   Make make) {
-  std::shared_ptr<kernel::KernelObject> object;
-  std::uint32_t error = kErrorSuccess;
-  if (name) {
-    auto opened = process.names().open_or_create(*name, [&] {
-      return std::shared_ptr<kernel::KernelObject>(make());
-    });
-    if (std::dynamic_pointer_cast<T>(opened.object) == nullptr) {
-      call.set_last_error(kErrorInvalidHandle);
-      call.ret(0);
-      return;
-    }
-    object = std::move(opened.object);
-    error = opened.existed ? kErrorAlreadyExists : kErrorSuccess;
-  } else {
-    object = make();
-  }
-  call.set_last_error(error);
-  call.ret(process.handles().insert(std::move(object)));
-}
 
 template <class T> void open_object(abi::GuestCall &call, process::Process &process, bool wide_strings) {
   const auto name = object_name(call, 2, wide_strings);
