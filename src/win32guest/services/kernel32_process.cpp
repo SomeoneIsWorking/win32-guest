@@ -17,8 +17,7 @@
 namespace win32guest::services {
 namespace {
 
-constexpr std::uint32_t kCurrentProcess = 0xffffffff;
-constexpr std::uint32_t kCurrentThread = 0xfffffffe;
+constexpr std::uint32_t kErrorInvalidParameter = 87;
 constexpr std::uint32_t kErrorInsufficientBuffer = 122;
 constexpr std::uint32_t kErrorModNotFound = 126;
 constexpr std::uint32_t kErrorProcNotFound = 127;
@@ -42,11 +41,11 @@ void get_current_thread_id(abi::GuestCall &call, process::Process & /*process*/)
 }
 
 void get_current_process(abi::GuestCall &call, process::Process & /*process*/) {
-  call.ret(kCurrentProcess);
+  call.ret(kernel::kCurrentProcessHandle);
 }
 
 void get_current_thread(abi::GuestCall &call, process::Process & /*process*/) {
-  call.ret(kCurrentThread);
+  call.ret(kernel::kCurrentThreadHandle);
 }
 
 void get_command_line_a(abi::GuestCall &call, process::Process &process) {
@@ -63,11 +62,21 @@ void exit_process(abi::GuestCall &call, process::Process &process) {
 }
 
 void terminate_process(abi::GuestCall &call, process::Process &process) {
-  if (call.arg(0) != kCurrentProcess) {
+  if (!process.handles().names_current_process(call.arg(0))) {
     throw std::runtime_error(std::format("TerminateProcess of another process {:#x}", call.arg(0)));
   }
   process.request_exit(call.arg(1));
   call.ret(1);
+}
+
+// Only this process is visible to the guest.
+void open_process(abi::GuestCall &call, process::Process &process) {
+  if (call.arg(2) != process::Process::kProcessId) {
+    call.set_last_error(kErrorInvalidParameter);
+    call.ret(0);
+    return;
+  }
+  call.ret(process.handles().insert(std::make_shared<kernel::CurrentProcess>()));
 }
 
 void get_last_error(abi::GuestCall &call, process::Process & /*process*/) {
@@ -226,7 +235,6 @@ void get_module_file_name_w(abi::GuestCall &call, process::Process &process) {
 
 // LoadLibraryEx flags that only change where a DLL is searched for; the search here is fixed.
 constexpr std::uint32_t kSearchFlags = 0x00000008 | 0x00001f00;
-constexpr std::uint32_t kErrorInvalidParameter = 87;
 
 void load_library(abi::GuestCall &call, process::Process &process, const std::string &name) {
   if (auto handle = process.load_library(name)) {
@@ -297,6 +305,7 @@ constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "DecodePointer"}, encode_pointer, 1},
     imports::Service{{"kernel32.dll", "IsDebuggerPresent"}, is_debugger_present, 0},
     imports::Service{{"kernel32.dll", "IsProcessorFeaturePresent"}, is_processor_feature_present, 1},
+    imports::Service{{"kernel32.dll", "OpenProcess"}, open_process, 3},
     imports::Service{{"kernel32.dll", "SetUnhandledExceptionFilter"}, set_unhandled_exception_filter, 1},
     imports::Service{{"kernel32.dll", "GetVersion"}, get_version, 0},
     imports::Service{{"kernel32.dll", "GetVersionExA"}, get_version_ex_a, 1},

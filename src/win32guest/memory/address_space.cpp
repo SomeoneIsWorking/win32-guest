@@ -2,7 +2,9 @@
 
 #include <sys/mman.h>
 
+#include <algorithm>
 #include <cerrno>
+#include <iterator>
 #include <system_error>
 
 namespace win32guest::memory {
@@ -10,6 +12,8 @@ namespace {
 
 constexpr std::uint64_t kSpanBytes = 1ULL << 32;
 constexpr std::uint64_t kPageCount = kSpanBytes / kPageSize;
+// The lowest address a top-down search may use: the first 64 KiB are never allocated.
+constexpr std::uint32_t kLowestAllocation = kAllocationGranularity;
 
 std::uint64_t first_page(std::uint32_t address) {
   return address / kPageSize;
@@ -19,9 +23,13 @@ std::uint64_t end_page(std::uint32_t address, std::uint32_t size) {
   return (static_cast<std::uint64_t>(address) + size + kPageSize - 1) / kPageSize;
 }
 
+std::uint64_t round_up(std::uint64_t value, std::uint64_t step) {
+  return (value + step - 1) / step * step;
+}
+
 } // namespace
 
-AddressSpace::AddressSpace() : committed_pages_(kPageCount, false) {
+AddressSpace::AddressSpace() : states_(kPageCount, PageState::Free), protects_(kPageCount, 0) {
   void *reserved =
       mmap(nullptr, kSpanBytes + kGuardAbove, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
   if (reserved == MAP_FAILED) {
@@ -43,7 +51,7 @@ bool AddressSpace::is_free(std::uint32_t base, std::uint32_t size) const {
     return false;
   }
   for (std::uint64_t page = first_page(base); page < end_page(base, size); ++page) {
-    if (committed_pages_[page]) {
+    if (states_[page] != PageState::Free) {
       return false;
     }
   }
@@ -55,58 +63,245 @@ bool AddressSpace::committed(std::uint32_t address, std::uint32_t size) const {
     return false;
   }
   for (std::uint64_t page = first_page(address); page < end_page(address, size); ++page) {
-    if (!committed_pages_[page]) {
+    if (states_[page] != PageState::Committed) {
       return false;
     }
   }
   return true;
 }
 
-bool AddressSpace::commit(std::uint32_t base, std::uint32_t size) {
+void AddressSpace::set_host(GuestRange pages, bool accessible) {
+  std::uint8_t *start = host_ + pages.address;
+  if (accessible) {
+    if (mprotect(start, pages.size, PROT_READ | PROT_WRITE) != 0) {
+      throw std::system_error(errno, std::generic_category(), "commit guest pages");
+    }
+    return;
+  }
+  // Decommitted contents are discarded, so a later commit reads zeros as on Windows.
+  if (madvise(start, pages.size, MADV_DONTNEED) != 0 || mprotect(start, pages.size, PROT_NONE) != 0) {
+    throw std::system_error(errno, std::generic_category(), "decommit guest pages");
+  }
+}
+
+void AddressSpace::allocate(std::uint32_t base, std::uint32_t size, RegionType type, std::uint32_t protect) {
+  allocations_.emplace(base, Allocation{static_cast<std::uint32_t>(round_up(size, kPageSize)), type, protect});
+}
+
+std::optional<std::uint32_t> AddressSpace::find_free(std::uint32_t size, bool top_down) const {
+  const std::uint64_t bytes = round_up(size, kPageSize);
+  if (bytes == 0) {
+    return std::nullopt;
+  }
+  // The gaps between allocations, from the floor (or top) inward.
+  std::uint64_t floor = top_down ? kLowestAllocation : kFloatingFloor;
+  if (!top_down) {
+    std::uint64_t candidate = floor;
+    for (auto it = allocations_.lower_bound(0); it != allocations_.end(); ++it) {
+      const std::uint64_t end = static_cast<std::uint64_t>(it->first) + it->second.size;
+      if (end <= candidate) {
+        continue;
+      }
+      if (it->first >= candidate + bytes) {
+        break;
+      }
+      candidate = round_up(end, kAllocationGranularity);
+    }
+    if (candidate + bytes <= kUserTop) {
+      return static_cast<std::uint32_t>(candidate);
+    }
+    return std::nullopt;
+  }
+  std::uint64_t ceiling = kUserTop;
+  for (auto it = allocations_.rbegin(); it != allocations_.rend(); ++it) {
+    const std::uint64_t end = static_cast<std::uint64_t>(it->first) + it->second.size;
+    if (end > ceiling) {
+      ceiling = std::min<std::uint64_t>(ceiling, it->first);
+      continue;
+    }
+    if (ceiling >= bytes) {
+      const std::uint64_t candidate = (ceiling - bytes) / kAllocationGranularity * kAllocationGranularity;
+      if (candidate >= end && candidate >= floor) {
+        return static_cast<std::uint32_t>(candidate);
+      }
+    }
+    ceiling = it->first;
+  }
+  if (ceiling >= bytes) {
+    const std::uint64_t candidate = (ceiling - bytes) / kAllocationGranularity * kAllocationGranularity;
+    if (candidate >= floor) {
+      return static_cast<std::uint32_t>(candidate);
+    }
+  }
+  return std::nullopt;
+}
+
+bool AddressSpace::commit(std::uint32_t base, std::uint32_t size, RegionType type) {
   if (!is_free(base, size)) {
     return false;
   }
   const std::uint64_t begin = first_page(base);
   const std::uint64_t end = end_page(base, size);
-  if (mprotect(host_ + begin * kPageSize, (end - begin) * kPageSize, PROT_READ | PROT_WRITE) != 0) {
+  set_host({static_cast<std::uint32_t>(begin * kPageSize), static_cast<std::uint32_t>((end - begin) * kPageSize)},
+           true);
+  for (std::uint64_t page = begin; page < end; ++page) {
+    states_[page] = PageState::Committed;
+    protects_[page] = kPageReadWrite;
+  }
+  allocate(static_cast<std::uint32_t>(begin * kPageSize), size, type, kPageReadWrite);
+  return true;
+}
+
+std::optional<std::uint32_t> AddressSpace::commit_anywhere(std::uint32_t size, RegionType type) {
+  const auto base = find_free(size, false);
+  if (!base || !commit(*base, size, type)) {
+    return std::nullopt;
+  }
+  return base;
+}
+
+std::optional<std::uint32_t> AddressSpace::commit_top_down(std::uint32_t size) {
+  const auto base = find_free(size, true);
+  if (!base || !commit(*base, size, RegionType::Private)) {
+    return std::nullopt;
+  }
+  return base;
+}
+
+std::optional<std::uint32_t> AddressSpace::reserve(std::uint32_t base, std::uint32_t size, bool top_down) {
+  if (base == 0) {
+    const auto found = find_free(size, top_down);
+    if (!found) {
+      return std::nullopt;
+    }
+    base = *found;
+  }
+  base = base / kAllocationGranularity * kAllocationGranularity;
+  if (!is_free(base, size)) {
+    return std::nullopt;
+  }
+  for (std::uint64_t page = first_page(base); page < end_page(base, size); ++page) {
+    states_[page] = PageState::Reserved;
+  }
+  allocate(base, size, RegionType::Private, 0);
+  return base;
+}
+
+std::optional<std::uint32_t> AddressSpace::allocation_of(GuestRange range) const {
+  if (range.size == 0) {
+    return std::nullopt;
+  }
+  auto it = allocations_.upper_bound(range.address);
+  if (it == allocations_.begin()) {
+    return std::nullopt;
+  }
+  it = std::prev(it);
+  const std::uint64_t end = static_cast<std::uint64_t>(it->first) + it->second.size;
+  if (static_cast<std::uint64_t>(range.address) + range.size > end) {
+    return std::nullopt;
+  }
+  return it->first;
+}
+
+bool AddressSpace::commit_pages(GuestRange range, std::uint32_t protect) {
+  if (!allocation_of(range)) {
     return false;
   }
+  const std::uint64_t begin = first_page(range.address);
+  const std::uint64_t end = end_page(range.address, range.size);
   for (std::uint64_t page = begin; page < end; ++page) {
-    committed_pages_[page] = true;
+    if (states_[page] != PageState::Committed) {
+      set_host({static_cast<std::uint32_t>(page * kPageSize), kPageSize}, true);
+      states_[page] = PageState::Committed;
+    }
+    protects_[page] = protect;
   }
   return true;
 }
 
-std::optional<std::uint32_t> AddressSpace::commit_anywhere(std::uint32_t size) {
-  const std::uint64_t pages = end_page(0, size);
-  std::uint64_t run = 0;
-  for (std::uint64_t page = first_page(kFloatingFloor); page < kPageCount; ++page) {
-    run = committed_pages_[page] ? 0 : run + 1;
-    if (run == pages) {
-      const auto base = static_cast<std::uint32_t>((page + 1 - pages) * kPageSize);
-      if (commit(base, size)) {
-        return base;
-      }
-      return std::nullopt;
-    }
+bool AddressSpace::decommit(GuestRange range) {
+  if (!allocation_of(range)) {
+    return false;
   }
-  return std::nullopt;
+  const std::uint64_t begin = first_page(range.address);
+  const std::uint64_t end = end_page(range.address, range.size);
+  set_host({static_cast<std::uint32_t>(begin * kPageSize), static_cast<std::uint32_t>((end - begin) * kPageSize)},
+           false);
+  for (std::uint64_t page = begin; page < end; ++page) {
+    states_[page] = PageState::Reserved;
+    protects_[page] = 0;
+  }
+  return true;
 }
 
-std::optional<std::uint32_t> AddressSpace::commit_top_down(std::uint32_t size) {
-  const std::uint64_t pages = end_page(0, size);
-  std::uint64_t run = 0;
-  for (std::uint64_t page = first_page(kUserTop); page-- > 0;) {
-    run = committed_pages_[page] ? 0 : run + 1;
-    if (run == pages) {
-      const auto base = static_cast<std::uint32_t>(page * kPageSize);
-      if (commit(base, size)) {
-        return base;
-      }
-      return std::nullopt;
+bool AddressSpace::release(std::uint32_t base) {
+  const auto it = allocations_.find(base);
+  if (it == allocations_.end()) {
+    return false;
+  }
+  set_host({base, it->second.size}, false);
+  for (std::uint64_t page = first_page(base); page < end_page(base, it->second.size); ++page) {
+    states_[page] = PageState::Free;
+    protects_[page] = 0;
+  }
+  allocations_.erase(it);
+  return true;
+}
+
+std::optional<std::uint32_t> AddressSpace::protect(GuestRange range, std::uint32_t protect) {
+  if (!committed(range.address, range.size)) {
+    return std::nullopt;
+  }
+  const std::uint32_t old = protects_[first_page(range.address)];
+  for (std::uint64_t page = first_page(range.address); page < end_page(range.address, range.size); ++page) {
+    protects_[page] = protect;
+  }
+  return old;
+}
+
+std::optional<RegionInfo> AddressSpace::query(std::uint32_t address) const {
+  if (address >= kUserTop) {
+    return std::nullopt;
+  }
+  const std::uint64_t first = first_page(address);
+  const auto owner = allocation_of({address, 1});
+  std::uint64_t limit = first_page(kUserTop);
+  RegionInfo info{static_cast<std::uint32_t>(first * kPageSize), 0, 0, 0, states_[first], 0, RegionType::Private};
+  if (owner) {
+    const Allocation &allocation = allocations_.at(*owner);
+    info.allocation_base = *owner;
+    info.allocation_protect = allocation.protect;
+    info.type = allocation.type;
+    info.protect = protects_[first];
+    limit = end_page(*owner, allocation.size);
+  } else {
+    const auto next = allocations_.upper_bound(address);
+    if (next != allocations_.end()) {
+      limit = first_page(next->first);
     }
   }
-  return std::nullopt;
+  std::uint64_t page = first;
+  while (page < limit && states_[page] == info.state && protects_[page] == protects_[first]) {
+    ++page;
+  }
+  info.size = static_cast<std::uint32_t>((page - first) * kPageSize);
+  return info;
+}
+
+std::uint64_t AddressSpace::committed_bytes() const {
+  std::uint64_t pages = 0;
+  for (const PageState state : states_) {
+    pages += state == PageState::Committed ? 1 : 0;
+  }
+  return pages * kPageSize;
+}
+
+std::uint64_t AddressSpace::allocated_bytes() const {
+  std::uint64_t bytes = 0;
+  for (const auto &[base, allocation] : allocations_) {
+    bytes += allocation.size;
+  }
+  return bytes;
 }
 
 bool AddressSpace::write(std::uint32_t address, std::span<const std::uint8_t> bytes) const {

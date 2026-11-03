@@ -55,6 +55,10 @@ public:
   [[nodiscard]] const std::vector<Import> &imports() const {
     return imports_;
   }
+  // The static TLS directory, when the image has one.
+  [[nodiscard]] const std::optional<X86pPeTls> &tls() const {
+    return tls_;
+  }
   [[nodiscard]] std::optional<ExportTarget> find_export(std::string_view symbol) const;
   [[nodiscard]] std::optional<ExportTarget> find_export(std::uint16_t ordinal) const;
 
@@ -67,6 +71,7 @@ private:
   X86pPeHeaders headers_;
   std::uint32_t base_ = 0;
   std::vector<Import> imports_;
+  std::optional<X86pPeTls> tls_;
 };
 
 } // namespace win32guest::image

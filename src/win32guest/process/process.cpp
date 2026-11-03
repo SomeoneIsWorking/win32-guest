@@ -44,7 +44,7 @@ Process::Process(const image::ImageFile &executable, const imports::Catalog &cat
       environment_(options.environment), desktop_(options.screen_width, options.screen_height),
       thunks_(space_, catalog), loader_(space_, search_directories(executable, options), options.host_modules, thunks_),
       executable_(loader_.load_executable(executable)), peb_(make_peb(space_, executable_, heaps_.process_heap())),
-      main_thread_(std::make_unique<GuestThread>(*this, kMainThreadId)) {
+      static_tls_(space_, mapped_images(loader_)), main_thread_(std::make_unique<GuestThread>(*this, kMainThreadId)) {
   const std::string line = "\"" + executable_path_ + "\"" + (options.arguments.empty() ? "" : " " + options.arguments);
   const auto utf16 = text::to_utf16(line, text::kUtf8CodePage);
   if (!utf16) {
@@ -122,13 +122,39 @@ std::optional<std::uint32_t> Process::load_library(std::string_view name) {
   return handle;
 }
 
+std::vector<const image::MappedImage *> Process::mapped_images(const loader::ModuleLoader &loader) {
+  std::vector<const image::MappedImage *> images;
+  for (const auto &module : loader.modules()) {
+    images.push_back(module.get());
+  }
+  return images;
+}
+
+void Process::run_tls_callbacks(const image::MappedImage &image) {
+  if (image.tls() && !static_tls_.covers(image)) {
+    throw std::runtime_error(image.name() + " has static TLS but was loaded after process start");
+  }
+  for (const std::uint32_t callback : static_tls_.callbacks(image)) {
+    if (exit_requested()) {
+      return;
+    }
+    lucent::info("process", "TLS callback {} at {:#010x}", image.name(), callback);
+    const std::array<std::uint32_t, 3> args{image.base(), kDllProcessAttach, 0};
+    main_thread_->call(callback, args);
+  }
+}
+
 void Process::attach_mapped() {
   for (const image::MappedImage *module : loader_.initialization_order()) {
     const image::MappedImage &dll = *module;
     if (exit_requested()) {
       break;
     }
-    if (!attached_.insert(module).second || dll.entry() == 0) {
+    if (!attached_.insert(module).second) {
+      continue;
+    }
+    run_tls_callbacks(dll);
+    if (dll.entry() == 0 || exit_requested()) {
       continue;
     }
     lucent::info("process", "DllMain {} at {:#010x}", dll.name(), dll.entry());
@@ -141,6 +167,7 @@ void Process::attach_mapped() {
 
 std::uint32_t Process::run() {
   attach_mapped();
+  run_tls_callbacks(executable_);
   if (!exit_requested()) {
     lucent::info("process", "entry {} at {:#010x}", executable_.name(), executable_.entry());
     const std::uint32_t result = main_thread_->call(executable_.entry(), {});

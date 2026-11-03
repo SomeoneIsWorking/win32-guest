@@ -269,6 +269,37 @@ void is_dbcs_lead_byte(abi::GuestCall &call, process::Process & /*process*/) {
   call.ret(0);
 }
 
+// lstrlenA and lstrlenW: 0 for a null pointer, as on Windows.
+void lstrlen_a(abi::GuestCall &call, process::Process & /*process*/) {
+  call.ret(call.arg(0) == 0 ? 0 : static_cast<std::uint32_t>(call.string_arg(0).size()));
+}
+
+void lstrlen_w(abi::GuestCall &call, process::Process & /*process*/) {
+  call.ret(call.arg(0) == 0 ? 0 : static_cast<std::uint32_t>(call.wide_string_arg(0).size()));
+}
+
+// MulDiv: number * numerator / denominator through 64 bits, rounded half away from zero; -1 when
+// the denominator is 0 or the result does not fit.
+void mul_div(abi::GuestCall &call, process::Process & /*process*/) {
+  const auto number = static_cast<std::int64_t>(static_cast<std::int32_t>(call.arg(0)));
+  const auto numerator = static_cast<std::int64_t>(static_cast<std::int32_t>(call.arg(1)));
+  const auto denominator = static_cast<std::int64_t>(static_cast<std::int32_t>(call.arg(2)));
+  if (denominator == 0) {
+    call.ret(0xffffffff);
+    return;
+  }
+  const std::int64_t product = number * numerator;
+  const std::int64_t magnitude = product < 0 ? -product : product;
+  const std::int64_t divisor = denominator < 0 ? -denominator : denominator;
+  const std::int64_t quotient = (magnitude + divisor / 2) / divisor;
+  const std::int64_t rounded = (product < 0) != (denominator < 0) ? -quotient : quotient;
+  if (rounded > INT32_MAX || rounded < INT32_MIN) {
+    call.ret(0xffffffff);
+    return;
+  }
+  call.ret(static_cast<std::uint32_t>(static_cast<std::int32_t>(rounded)));
+}
+
 constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "MultiByteToWideChar"}, multi_byte_to_wide_char, 6},
     imports::Service{{"kernel32.dll", "WideCharToMultiByte"}, wide_char_to_multi_byte, 8},
@@ -285,6 +316,9 @@ constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "GetSystemDefaultLangID"}, default_locale, 0},
     imports::Service{{"kernel32.dll", "GetThreadLocale"}, default_locale, 0},
     imports::Service{{"kernel32.dll", "IsDBCSLeadByte"}, is_dbcs_lead_byte, 1},
+    imports::Service{{"kernel32.dll", "lstrlenA"}, lstrlen_a, 1},
+    imports::Service{{"kernel32.dll", "lstrlenW"}, lstrlen_w, 1},
+    imports::Service{{"kernel32.dll", "MulDiv"}, mul_div, 3},
 };
 
 } // namespace

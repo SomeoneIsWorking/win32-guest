@@ -51,7 +51,7 @@ std::optional<std::uint32_t> GuestHeaps::take(std::uint32_t reserved) {
   auto fit = free_by_size_.lower_bound({reserved, 0});
   if (fit == free_by_size_.end()) {
     const std::uint32_t chunk = std::max(kChunkBytes, round_up(reserved, kPageSize));
-    const auto base = space_.commit_anywhere(chunk);
+    const auto base = space_.commit_anywhere(chunk, RegionType::Private);
     if (!base) {
       return std::nullopt;
     }

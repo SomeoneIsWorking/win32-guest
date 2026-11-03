@@ -88,6 +88,61 @@ void delete_critical_section(abi::GuestCall &call, process::Process & /*process*
   call.ret(0);
 }
 
+void set_critical_section_spin_count(abi::GuestCall &call, process::Process & /*process*/) {
+  const std::uint32_t section = call.arg(0);
+  const std::uint32_t old = load32(call.memory(), section + kSpinCount);
+  store32(call.memory(), section + kSpinCount, call.arg(1));
+  call.ret(old);
+}
+
+// An SRWLOCK word: 0 when free, kSrwExclusive when held exclusively, else kSrwShared per reader.
+// Like a critical section, a lock another thread holds cannot be reached while one thread runs.
+constexpr std::uint32_t kSrwExclusive = 1;
+constexpr std::uint32_t kSrwShared = 2;
+
+void initialize_srw_lock(abi::GuestCall &call, process::Process & /*process*/) {
+  store32(call.memory(), call.arg(0), 0);
+  call.ret(0);
+}
+
+void acquire_srw_lock_exclusive(abi::GuestCall &call, process::Process & /*process*/) {
+  const std::uint32_t lock = call.arg(0);
+  if (load32(call.memory(), lock) != 0) {
+    throw std::runtime_error(std::format("SRW lock {:#010x} is already held", lock));
+  }
+  store32(call.memory(), lock, kSrwExclusive);
+  call.ret(0);
+}
+
+void release_srw_lock_exclusive(abi::GuestCall &call, process::Process & /*process*/) {
+  const std::uint32_t lock = call.arg(0);
+  if (load32(call.memory(), lock) != kSrwExclusive) {
+    throw std::runtime_error(std::format("ReleaseSRWLockExclusive({:#010x}) of a lock not held exclusively", lock));
+  }
+  store32(call.memory(), lock, 0);
+  call.ret(0);
+}
+
+void acquire_srw_lock_shared(abi::GuestCall &call, process::Process & /*process*/) {
+  const std::uint32_t lock = call.arg(0);
+  const std::uint32_t value = load32(call.memory(), lock);
+  if (value == kSrwExclusive) {
+    throw std::runtime_error(std::format("SRW lock {:#010x} is held exclusively", lock));
+  }
+  store32(call.memory(), lock, value + kSrwShared);
+  call.ret(0);
+}
+
+void release_srw_lock_shared(abi::GuestCall &call, process::Process & /*process*/) {
+  const std::uint32_t lock = call.arg(0);
+  const std::uint32_t value = load32(call.memory(), lock);
+  if (value == 0 || value == kSrwExclusive) {
+    throw std::runtime_error(std::format("ReleaseSRWLockShared({:#010x}) of a lock not held shared", lock));
+  }
+  store32(call.memory(), lock, value - kSrwShared);
+  call.ret(0);
+}
+
 // Each returns the new value; `exchange` (InterlockedExchange*) returns the old one.
 void interlocked_increment(abi::GuestCall &call, process::Process & /*process*/) {
   const std::uint32_t value = load32(call.memory(), call.arg(0)) + 1;
@@ -226,6 +281,12 @@ constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "TryEnterCriticalSection"}, try_enter_critical_section, 1},
     imports::Service{{"kernel32.dll", "LeaveCriticalSection"}, leave_critical_section, 1},
     imports::Service{{"kernel32.dll", "DeleteCriticalSection"}, delete_critical_section, 1},
+    imports::Service{{"kernel32.dll", "SetCriticalSectionSpinCount"}, set_critical_section_spin_count, 2},
+    imports::Service{{"kernel32.dll", "InitializeSRWLock"}, initialize_srw_lock, 1},
+    imports::Service{{"kernel32.dll", "AcquireSRWLockExclusive"}, acquire_srw_lock_exclusive, 1},
+    imports::Service{{"kernel32.dll", "ReleaseSRWLockExclusive"}, release_srw_lock_exclusive, 1},
+    imports::Service{{"kernel32.dll", "AcquireSRWLockShared"}, acquire_srw_lock_shared, 1},
+    imports::Service{{"kernel32.dll", "ReleaseSRWLockShared"}, release_srw_lock_shared, 1},
     imports::Service{{"kernel32.dll", "InterlockedIncrement"}, interlocked_increment, 1},
     imports::Service{{"kernel32.dll", "InterlockedDecrement"}, interlocked_decrement, 1},
     imports::Service{{"kernel32.dll", "InterlockedExchange"}, interlocked_exchange, 2},

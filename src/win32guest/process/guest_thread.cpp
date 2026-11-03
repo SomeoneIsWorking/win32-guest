@@ -43,7 +43,7 @@ GuestThread::GuestThread(Process &process, std::uint32_t thread_id) : process_(p
   }
   stack_top_ = *stack + kStackBytes;
   teb_ = *teb;
-  const std::array<std::pair<std::uint32_t, std::uint32_t>, 7> fields{{
+  const std::array<std::pair<std::uint32_t, std::uint32_t>, 8> fields{{
       {kTebExceptionList, kEndOfExceptionChain},
       {kTebStackBase, stack_top_},
       {kTebStackLimit, *stack},
@@ -51,6 +51,7 @@ GuestThread::GuestThread(Process &process, std::uint32_t thread_id) : process_(p
       {kTebProcessId, Process::kProcessId},
       {kTebThreadId, thread_id},
       {kTebPeb, process.peb()},
+      {StaticTls::kTebPointer, process.static_tls().make_thread_array(process.heaps())},
   }};
   for (const auto &[offset, value] : fields) {
     if (!space.write32(teb_ + offset, value)) {

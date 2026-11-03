@@ -8,13 +8,10 @@ namespace win32guest::services {
 namespace {
 
 constexpr std::uint32_t kErrorInvalidHandle = 6;
-// GetCurrentProcess and GetCurrentThread; closing one does nothing and succeeds.
-constexpr std::uint32_t kCurrentProcess = 0xffffffff;
-constexpr std::uint32_t kCurrentThread = 0xfffffffe;
 
 void close_handle(abi::GuestCall &call, process::Process &process) {
   const std::uint32_t handle = call.arg(0);
-  if (handle == kCurrentProcess || handle == kCurrentThread || process.handles().close(handle)) {
+  if (process.handles().close(handle)) {
     call.ret(1);
     return;
   }

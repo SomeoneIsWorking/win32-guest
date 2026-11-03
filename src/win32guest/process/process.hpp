@@ -12,6 +12,7 @@
 #include "win32guest/memory/guest_heaps.hpp"
 #include "win32guest/process/environment.hpp"
 #include "win32guest/process/guest_thread.hpp"
+#include "win32guest/process/static_tls.hpp"
 #include "win32guest/process/tls_indices.hpp"
 #include "win32guest/time/guest_clock.hpp"
 #include "win32guest/user/desktop.hpp"
@@ -97,6 +98,9 @@ public:
   [[nodiscard]] TlsIndices &tls() {
     return tls_;
   }
+  [[nodiscard]] const StaticTls &static_tls() const {
+    return static_tls_;
+  }
   [[nodiscard]] kernel::Dispatcher &dispatcher() {
     return dispatcher_;
   }
@@ -143,8 +147,12 @@ private:
   std::uint32_t store(std::string_view bytes);
   std::uint32_t store(std::u16string_view units);
   std::uint32_t store_bytes(std::span<const std::uint8_t> data);
-  // Runs DllMain for process attach on every mapped guest DLL not yet attached, dependencies first.
+  // Runs the TLS callbacks and DllMain for process attach of every mapped guest DLL not yet
+  // attached, dependencies first.
   void attach_mapped();
+  // `image`'s TLS callbacks with DLL_PROCESS_ATTACH.
+  void run_tls_callbacks(const image::MappedImage &image);
+  [[nodiscard]] static std::vector<const image::MappedImage *> mapped_images(const loader::ModuleLoader &loader);
   static std::uint32_t
   make_peb(memory::AddressSpace &space, const image::MappedImage &executable, std::uint32_t process_heap);
 
@@ -164,6 +172,7 @@ private:
   loader::ModuleLoader loader_;
   const image::MappedImage &executable_;
   std::uint32_t peb_;
+  StaticTls static_tls_;
   std::unique_ptr<GuestThread> main_thread_;
   std::set<const image::MappedImage *> attached_;
   std::uint32_t command_line_ansi_ = 0;

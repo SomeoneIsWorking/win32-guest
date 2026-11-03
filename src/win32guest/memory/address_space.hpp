@@ -3,6 +3,7 @@
 #include "cpu.h"
 
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -11,12 +12,16 @@
 namespace win32guest::memory {
 
 inline constexpr std::uint32_t kPageSize = 0x1000;
+// Windows places every allocation on this boundary.
+inline constexpr std::uint32_t kAllocationGranularity = 0x10000;
 // Unmapped bytes past the 4 GiB span, so the JIT may drop the bounds check on the last access.
 inline constexpr std::uint32_t kGuardAbove = 0x10000;
 // Lowest address an image that lost its preferred base, or any unplaced allocation, is given.
 inline constexpr std::uint32_t kFloatingFloor = 0x10000000;
 // End of the 2 GiB user range; process structures are placed top-down below it, as Windows does.
 inline constexpr std::uint32_t kUserTop = 0x7fff0000;
+// PAGE_READWRITE, the protection of every page the host services commit.
+inline constexpr std::uint32_t kPageReadWrite = 0x04;
 
 // Bytes from `address`.
 struct GuestRange {
@@ -27,8 +32,26 @@ struct GuestRange {
 // The longest guest string a host service reads, in characters.
 inline constexpr std::uint32_t kStringLimit = 0x100000;
 
+// What an allocation holds, as VirtualQuery's Type reports it.
+enum class RegionType : std::uint8_t { Private, Image };
+
+enum class PageState : std::uint8_t { Free, Reserved, Committed };
+
+// One run of pages with the same allocation, state and protection: VirtualQuery's answer.
+struct RegionInfo {
+  std::uint32_t base;
+  std::uint32_t allocation_base; // 0 for free memory
+  std::uint32_t allocation_protect;
+  std::uint32_t size;
+  PageState state;
+  std::uint32_t protect; // 0 unless committed
+  RegionType type;
+};
+
 // The guest's 32-bit address space: one 4 GiB host reservation that x86port addresses as a single
-// contiguous X86pMem from guest 0. Pages are committed read/write; the host VM faults on the rest.
+// contiguous X86pMem from guest 0, and the Win32 view of it: allocations on kAllocationGranularity,
+// each page free, reserved or committed. Committed pages are host read/write whatever guest
+// protection they record; reserved and free pages fault.
 class AddressSpace {
 public:
   AddressSpace();
@@ -38,12 +61,30 @@ public:
   AddressSpace(AddressSpace &&) = delete;
   AddressSpace &operator=(AddressSpace &&) = delete;
 
-  // Commits the page-rounded range; refuses, changing nothing, if any page is already committed.
-  [[nodiscard]] bool commit(std::uint32_t base, std::uint32_t size);
-  // Commits the lowest free page-aligned range of `size` bytes at or above kFloatingFloor.
-  [[nodiscard]] std::optional<std::uint32_t> commit_anywhere(std::uint32_t size);
-  // Commits the highest free page-aligned range of `size` bytes that ends at or below kUserTop.
+  // Allocates the page-rounded range committed read/write; refuses, changing nothing, unless every
+  // page is free.
+  [[nodiscard]] bool commit(std::uint32_t base, std::uint32_t size, RegionType type);
+  // The same at the lowest free aligned range at or above kFloatingFloor.
+  [[nodiscard]] std::optional<std::uint32_t> commit_anywhere(std::uint32_t size, RegionType type);
+  // The same at the highest free aligned range that ends at or below kUserTop.
   [[nodiscard]] std::optional<std::uint32_t> commit_top_down(std::uint32_t size);
+
+  // VirtualAlloc's MEM_RESERVE: a private allocation of reserved pages at `base`, or anywhere
+  // (lowest or highest first) when `base` is 0.
+  [[nodiscard]] std::optional<std::uint32_t> reserve(std::uint32_t base, std::uint32_t size, bool top_down);
+  // VirtualAlloc's MEM_COMMIT inside one allocation; pages already committed keep their contents.
+  [[nodiscard]] bool commit_pages(GuestRange range, std::uint32_t protect);
+  // VirtualFree's MEM_DECOMMIT inside one allocation.
+  [[nodiscard]] bool decommit(GuestRange range);
+  // VirtualFree's MEM_RELEASE of the allocation based at `base`.
+  [[nodiscard]] bool release(std::uint32_t base);
+  // VirtualProtect: the protection the first page had, when every page is committed.
+  [[nodiscard]] std::optional<std::uint32_t> protect(GuestRange range, std::uint32_t protect);
+  // VirtualQuery: the run containing `address`, or empty above the user range.
+  [[nodiscard]] std::optional<RegionInfo> query(std::uint32_t address) const;
+  // Bytes of committed and of allocated (reserved or committed) memory.
+  [[nodiscard]] std::uint64_t committed_bytes() const;
+  [[nodiscard]] std::uint64_t allocated_bytes() const;
 
   // Guest memory access through x86port; false or empty when any byte is outside committed memory.
   [[nodiscard]] bool write(std::uint32_t address, std::span<const std::uint8_t> bytes) const;
@@ -62,11 +103,24 @@ public:
   }
 
 private:
+  struct Allocation {
+    std::uint32_t size;
+    RegionType type;
+    std::uint32_t protect;
+  };
+
   [[nodiscard]] bool is_free(std::uint32_t base, std::uint32_t size) const;
   [[nodiscard]] bool committed(std::uint32_t address, std::uint32_t size) const;
+  [[nodiscard]] std::optional<std::uint32_t> find_free(std::uint32_t size, bool top_down) const;
+  // The allocation holding all of `range`, as its base.
+  [[nodiscard]] std::optional<std::uint32_t> allocation_of(GuestRange range) const;
+  void allocate(std::uint32_t base, std::uint32_t size, RegionType type, std::uint32_t protect);
+  void set_host(GuestRange pages, bool accessible);
 
   std::uint8_t *host_ = nullptr;
-  std::vector<bool> committed_pages_;
+  std::vector<PageState> states_;
+  std::vector<std::uint32_t> protects_;
+  std::map<std::uint32_t, Allocation> allocations_;
   X86pMem memory_{};
 };
 

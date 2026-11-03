@@ -20,9 +20,9 @@ int collect(const X86pPeImport *import, void *user) {
 MappedImage::MappedImage(const ImageFile &file, memory::AddressSpace &space)
     : memory_(space.memory()), name_(file.path().filename().string()), host_path_(file.path()),
       headers_(file.headers()) {
-  if (space.commit(headers_.image_base, headers_.size_of_image)) {
+  if (space.commit(headers_.image_base, headers_.size_of_image, memory::RegionType::Image)) {
     base_ = headers_.image_base;
-  } else if (auto placed = space.commit_anywhere(headers_.size_of_image)) {
+  } else if (auto placed = space.commit_anywhere(headers_.size_of_image, memory::RegionType::Image)) {
     base_ = *placed;
   } else {
     throw std::runtime_error(name_ + ": no room for " + std::to_string(headers_.size_of_image) + " bytes of image");
@@ -35,6 +35,13 @@ MappedImage::MappedImage(const ImageFile &file, memory::AddressSpace &space)
   status = x86p_pe_imports(&memory_, base_, &headers_, collect, &imports_);
   if (status != kX86pPeOk) {
     throw std::runtime_error(name_ + ": imports: " + x86p_pe_status_name(status));
+  }
+  X86pPeTls tls;
+  status = x86p_pe_tls(&memory_, base_, &headers_, &tls);
+  if (status == kX86pPeOk) {
+    tls_ = tls;
+  } else if (status != kX86pPeNotFound) {
+    throw std::runtime_error(name_ + ": TLS directory: " + x86p_pe_status_name(status));
   }
 }
 

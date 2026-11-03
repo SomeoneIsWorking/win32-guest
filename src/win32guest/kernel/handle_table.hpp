@@ -10,6 +10,13 @@
 
 namespace win32guest::kernel {
 
+// GetCurrentProcess and GetCurrentThread.
+inline constexpr std::uint32_t kCurrentProcessHandle = 0xffffffff;
+inline constexpr std::uint32_t kCurrentThreadHandle = 0xfffffffe;
+
+// What OpenProcess of this process's own ID opens.
+class CurrentProcess final : public KernelObject {};
+
 // The process's handles. A handle is a multiple of four, never 0 and never a pseudo-handle, and
 // keeps its object alive until it is closed.
 class HandleTable {
@@ -20,8 +27,10 @@ public:
   template <class T> [[nodiscard]] std::shared_ptr<T> get(std::uint32_t handle) const {
     return std::dynamic_pointer_cast<T>(object(handle));
   }
-  // False when the handle is not open.
+  // False when the handle is not open; closing a pseudo-handle does nothing and succeeds.
   bool close(std::uint32_t handle);
+  // The pseudo-handle or an opened handle to this process.
+  [[nodiscard]] bool names_current_process(std::uint32_t handle) const;
 
 private:
   static constexpr std::uint32_t kFirstHandle = 0x40;

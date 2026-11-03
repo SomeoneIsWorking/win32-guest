@@ -6,7 +6,7 @@ environment.
 
 | Module | Owns | Entry point |
 |---|---|---|
-| `memory/address_space` | the 4 GiB guest reservation as one contiguous `X86pMem`; page commit at a base, bottom-up from 0x10000000, or top-down below 0x7fff0000; checked guest reads and writes | `memory::AddressSpace` |
+| `memory/address_space` | the 4 GiB guest reservation as one contiguous `X86pMem`; Win32 allocations on 64 KiB boundaries, each page free, reserved or committed with its recorded protection (committed is host read/write); placement at a base, bottom-up from 0x10000000, or top-down below 0x7fff0000; VirtualQuery runs; checked guest reads and writes | `memory::AddressSpace` |
 | `memory/guest_heaps` | HeapCreate heaps and the process heap: best-fit blocks with coalescing over 16 MiB chunks | `memory::GuestHeaps` |
 | `image/` | PE32 files on disk, images mapped through x86port `pe_image`, module name keys | `image::ImageFile`, `image::MappedImage`, `image::module_key` |
 | `imports/catalog` | the host services a process can bind to, each with its stdcall argument count | `imports::Catalog`, `imports::Service` |
@@ -16,6 +16,7 @@ environment.
 | `process/guest_thread` | one guest thread: CPU (Windows FPU start state), stack, TEB, JIT engine; nested host-to-guest calls | `process::GuestThread::call` |
 | `process/process` | one process: composition of every owner, the PEB, the command line, DllMain attach, the entry point, exit | `process::Process` |
 | `process/environment`, `process/tls_indices` | the environment block; TLS slot allocation | `process::Environment`, `process::TlsIndices` |
+| `process/static_tls` | PE TLS directories of the start-up images: indices, each thread's TLS array (TEB+0x2C), callbacks | `process::StaticTls` |
 | `kernel/dispatcher` | the one lock waitable state changes under; waits on one or all of several objects | `kernel::Dispatcher` |
 | `kernel/sync_objects` | events, recursive mutexes, semaphores | `kernel::Event`, `kernel::Mutex`, `kernel::Semaphore` |
 | `kernel/handle_table`, `kernel/object_namespace` | guest handles to kernel objects; named objects | `kernel::HandleTable`, `kernel::ObjectNamespace` |

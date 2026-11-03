@@ -22,8 +22,15 @@ std::shared_ptr<KernelObject> HandleTable::object(std::uint32_t handle) const {
 }
 
 bool HandleTable::close(std::uint32_t handle) {
+  if (handle == kCurrentProcessHandle || handle == kCurrentThreadHandle) {
+    return true;
+  }
   const std::lock_guard lock(mutex_);
   return objects_.erase(handle) != 0;
+}
+
+bool HandleTable::names_current_process(std::uint32_t handle) const {
+  return handle == kCurrentProcessHandle || get<CurrentProcess>(handle) != nullptr;
 }
 
 } // namespace win32guest::kernel
