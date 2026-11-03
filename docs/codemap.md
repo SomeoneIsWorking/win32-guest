@@ -1,6 +1,6 @@
 # Codemap
 
-Dependency direction: `services -> process -> loader, files, com, net, memory, text, time, user
+Dependency direction: `services -> process -> loader, files, com, net, registry, memory, text, time, user
 -> kernel, image, imports, abi -> x86port`; `files` builds its handles on `kernel::KernelObject`. Lucent (logging, text) may be used anywhere; nothing reads the
 environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` target (`WIN32GUEST_D3D9`), which links DXVK native's `dxvk-d3d9` from the consumer's prefix; it sits beside `services`.
 
@@ -12,6 +12,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `imports/catalog` | the host services a process can bind to, each with its stdcall argument count | `imports::Catalog`, `imports::Service` |
 | `imports/thunk_table` | the INT3 guest range standing for host code: one address per bound import, the return-to-host address and the exception-handler return address | `imports::ThunkTable` |
 | `loader/module_loader` | mapping the executable and the guest DLLs it reaches, binding imports to guest exports (following forwarders) or thunks, host-owned module handles, GetProcAddress, LoadLibrary, DllMain order | `loader::ModuleLoader` |
+| `abi/win32_errors` | every Win32 error code a service sets or returns | `kError…` |
 | `abi/guest_call` | one guest call into a host service: arguments, string arguments, last error and thread id from the TEB, the EAX result, or a transfer when the service set EIP and ESP itself | `abi::GuestCall` |
 | `process/guest_lock` | the one lock a guest thread holds to run guest code or a host service, taken in arrival order; released around blocking waits | `process::GuestLock` |
 | `process/guest_code` | the process's one JIT engine, shared by every thread, the running thread being the run's user | `process::GuestCode` |
@@ -34,18 +35,20 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `files/win32_error` | errno to the Win32 error codes | `files::win32_error` |
 | `files/known_folders` | the guest's standard folders (Windows, system32, Program Files, the "Player" profile and its Documents and AppData) by name and by CSIDL; the environment block and the directory services use them | `files::known_folder`, `files::kProfileFolder` |
 | `files/directory_search` | a FindFirstFile handle: one directory's matching entries in NTFS order, with "." and ".." off a drive root; FindFirstFile's wildcard rule | `files::DirectorySearch`, `files::WildcardPattern` |
+| `registry/registry` | the process registry in memory: the four predefined roots, keys and typed values by caseless name, empty unless seeded; an opened key is a kernel handle | `registry::Registry`, `registry::Key` |
 | `com/apartments` | each thread's COM initialisation count and apartment model | `com::Apartments` |
 | `com/guest_vtables` | guest vtables whose slots are the thunks of a slot table of catalog services, one per table | `com::GuestVtables` |
 | `com/host_proxies` | guest objects standing for host COM objects: one 8-byte proxy per live host object, its cell reused when the host object goes | `com::HostProxies` |
 | `net/winsock` | the Winsock start-up count | `net::Winsock` |
 | `net/http_transfer` | one HTTP or HTTPS exchange over the host network through libcurl: WinHTTP's redirect policy, no content decoding, the host's certificate store, failures in WinHTTP's terms | `net::perform` |
 | `net/winhttp_handles` | WinHTTP session, connection and request handles and a request's state: sent, body arriving, answered, read | `net::HttpSession`, `net::HttpRequest` |
+| `text/caseless` | Windows's caseless name order (environment variables, registry names) | `text::CaselessLess` |
 | `text/code_page` | code pages 1252, 437 and UTF-8 to and from UTF-16 | `text::to_utf16`, `text::from_utf16` |
 | `time/` | the process clock (file time, 10 MHz counter, ticks); SYSTEMTIME and the host time zone offset | `time::GuestClock`, `time::to_system_time` |
 | `user/desktop` | the monitor size and cursor position | `user::Desktop` |
 | `services/guest_buffers` | the Win32 buffer conventions services share: character buffers, text conversions, guest scalars | `services::copy_narrow`, `services::load32` |
 | `services/guest_files` | a file service's path argument resolved to its mount, the missing-path error, the read-only refusal, file attributes and WIN32_FILE_ATTRIBUTE_DATA | `services::resolve_path`, `services::may_write` |
-| `services/kernel32_*`, `services/user32_*`, `services/shell32_*`, `services/ole32_*`, `services/oleaut32_*`, `services/winsock_*`, `services/winhttp_*`, `services/powrprof_*` | host services, one file per DLL concern | each file's `<dll>_<concern>()` |
+| `services/advapi32_*`, `services/kernel32_*`, `services/user32_*`, `services/shell32_*`, `services/ole32_*`, `services/oleaut32_*`, `services/winsock_*`, `services/winhttp_*`, `services/powrprof_*` | host services, one file per DLL concern | each file's `<dll>_<concern>()` |
 | `d3d9/bridge` (target `win32guest::d3d9`, DXVK native) | the guest's Direct3D 9: DXVK objects as guest proxies, `Direct3DCreate9` and each interface's slot table in vtable order | `d3d9::Bridge`, `d3d9::add_d3d9_services` |
 | `d3d9/method_marshal` | one guest stdcall COM call onto the DXVK method: scalars, pointer-free structures copied in and out, interfaces to and from their proxies; the only header that sees DXVK's Windows types | `d3d9::Forward`, `d3d9::Argument` |
 | `d3d9/direct3d9` | IDirect3D9: adapter, mode, format and caps queries | `interface_slots<IDirect3D9>` |

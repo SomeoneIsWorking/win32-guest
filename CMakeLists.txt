@@ -58,6 +58,8 @@ add_library(win32guest STATIC
   src/win32guest/process/structured_exceptions.cpp
   src/win32guest/process/threads.cpp
   src/win32guest/process/tls_indices.cpp
+  src/win32guest/registry/registry.cpp
+  src/win32guest/services/advapi32_registry.cpp
   src/win32guest/services/guest_buffers.cpp
   src/win32guest/services/guest_files.cpp
   src/win32guest/services/kernel32_debug.cpp

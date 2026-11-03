@@ -23,6 +23,7 @@
 #include "win32guest/process/structured_exceptions.hpp"
 #include "win32guest/process/threads.hpp"
 #include "win32guest/process/tls_indices.hpp"
+#include "win32guest/registry/registry.hpp"
 #include "win32guest/time/guest_clock.hpp"
 #include "win32guest/user/desktop.hpp"
 
@@ -126,6 +127,9 @@ public:
   }
   [[nodiscard]] com::Apartments &apartments() {
     return apartments_;
+  }
+  [[nodiscard]] registry::Registry &registry() {
+    return registry_;
   }
   [[nodiscard]] TlsIndices &tls() {
     return tls_;
@@ -233,6 +237,7 @@ private:
   user::Desktop desktop_;
   net::Winsock winsock_;
   com::Apartments apartments_;
+  registry::Registry registry_;
   imports::ThunkTable thunks_;
   GuestCode code_;
   GuestLock guest_lock_;
