@@ -151,14 +151,24 @@ void get_times(abi::GuestCall &call, process::Process &process) {
   call.ret(1);
 }
 
-void sleep(abi::GuestCall &call, process::Process & /*process*/) {
-  std::this_thread::sleep_for(std::chrono::milliseconds(call.arg(0)));
+// Sleep(0) gives the rest of the slice to any thread that is ready, as Windows does.
+void pause(process::Process &process, std::uint32_t milliseconds) {
+  if (milliseconds == 0) {
+    static_cast<void>(process.guest_lock().yield());
+    return;
+  }
+  const process::GuestLock::Released released(process.guest_lock());
+  std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds));
+}
+
+void sleep(abi::GuestCall &call, process::Process &process) {
+  pause(process, call.arg(0));
   call.ret(0);
 }
 
 // No APC is ever queued to a guest thread, so an alertable sleep is an ordinary one.
-void sleep_ex(abi::GuestCall &call, process::Process & /*process*/) {
-  std::this_thread::sleep_for(std::chrono::milliseconds(call.arg(0)));
+void sleep_ex(abi::GuestCall &call, process::Process &process) {
+  pause(process, call.arg(0));
   call.ret(0);
 }
 

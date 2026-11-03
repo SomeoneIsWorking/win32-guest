@@ -1,7 +1,6 @@
 #include "win32guest/kernel/dispatcher.hpp"
 
 #include <stdexcept>
-#include <thread>
 
 namespace win32guest::kernel {
 
@@ -37,15 +36,16 @@ std::optional<std::size_t> Dispatcher::wait(const Wait &wait) {
       }
       return index;
     }
-    if (deadline && std::chrono::steady_clock::now() >= *deadline) {
+    if (stopped_ || (deadline && std::chrono::steady_clock::now() >= *deadline)) {
       return std::nullopt;
     }
     if (!wait.others_can_signal) {
       if (!deadline) {
         throw std::runtime_error("an infinite wait no other guest thread can satisfy");
       }
-      lock.unlock();
-      std::this_thread::sleep_until(*deadline);
+      changed_.wait_until(lock, *deadline, [&] {
+        return stopped_;
+      });
       return std::nullopt;
     }
     if (deadline) {
@@ -54,6 +54,14 @@ std::optional<std::size_t> Dispatcher::wait(const Wait &wait) {
       changed_.wait(lock);
     }
   }
+}
+
+void Dispatcher::stop() {
+  {
+    const std::lock_guard lock(mutex_);
+    stopped_ = true;
+  }
+  changed_.notify_all();
 }
 
 } // namespace win32guest::kernel

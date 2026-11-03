@@ -268,14 +268,12 @@ void wait_for(abi::GuestCall &call,
     objects.push_back(waitable.get());
     held.push_back(std::move(waitable));
   }
-  const kernel::Dispatcher::Wait wait{
-      objects,
-      all,
-      milliseconds == kInfinite ? std::nullopt : std::optional(std::chrono::milliseconds(milliseconds)),
-      call.thread_id(),
-      process.thread_count() > 1,
-  };
-  const auto index = process.dispatcher().wait(wait);
+  const auto index = process.wait({
+      .objects = objects,
+      .all = all,
+      .timeout = milliseconds == kInfinite ? std::nullopt : std::optional(std::chrono::milliseconds(milliseconds)),
+      .thread = call.thread_id(),
+  });
   call.ret(index ? kWaitObject0 + static_cast<std::uint32_t>(*index) : kWaitTimeout);
 }
 

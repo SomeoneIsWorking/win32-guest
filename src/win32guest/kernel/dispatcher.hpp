@@ -41,9 +41,12 @@ public:
     bool others_can_signal = false;
   };
 
-  // The index of the object that satisfied the wait (0 when `all`), or empty on timeout. Throws
-  // std::runtime_error for an infinite wait nothing else can ever satisfy.
+  // The index of the object that satisfied the wait (0 when `all`), or empty on timeout or once the
+  // dispatcher is stopped. Throws std::runtime_error for an infinite wait nothing else can ever
+  // satisfy.
   std::optional<std::size_t> wait(const Wait &wait);
+  // Process exit: every wait, current and later, ends unsatisfied.
+  void stop();
 
   // Runs `change` under the lock, then wakes every waiter to look again.
   template <class Change> decltype(auto) change(Change &&change) {
@@ -64,6 +67,7 @@ private:
 
   std::mutex mutex_;
   std::condition_variable changed_;
+  bool stopped_ = false;
 };
 
 } // namespace win32guest::kernel

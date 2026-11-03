@@ -1,0 +1,136 @@
+#include "win32guest/process/threads.hpp"
+
+#include "win32guest/process/process.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <stdexcept>
+#include <vector>
+
+namespace win32guest::process {
+namespace {
+
+constexpr std::uint32_t kThreadIdStride = 4;
+constexpr std::uint32_t kDllThreadAttach = 2;
+constexpr std::uint32_t kDllThreadDetach = 3;
+
+} // namespace
+
+Threads::Threads(Process &process) : process_(process) {
+  Record &record = records_[next_id_];
+  record.thread = std::make_unique<GuestThread>(
+      process_, GuestThread::Shape{.id = next_id_, .stack_bytes = GuestThread::kDefaultStackBytes});
+  record.object = std::make_shared<kernel::Thread>(next_id_, false);
+  main_ = record.thread.get();
+  next_id_ += kThreadIdStride;
+  live_ = 1;
+}
+
+Threads::~Threads() = default;
+
+GuestThread &Threads::running(std::uint32_t id) {
+  const auto found = records_.find(id);
+  if (found == records_.end() || found->second.thread == nullptr) {
+    throw std::logic_error(std::format("thread {:#x} is not running", id));
+  }
+  return *found->second.thread;
+}
+
+std::shared_ptr<kernel::Thread> Threads::object(std::uint32_t id) const {
+  const auto found = records_.find(id);
+  return found == records_.end() ? nullptr : found->second.object;
+}
+
+std::vector<std::uint32_t> Threads::tebs() const {
+  std::vector<std::uint32_t> found;
+  for (const auto &[id, record] : records_) {
+    if (record.thread != nullptr) {
+      found.push_back(record.thread->teb());
+    }
+  }
+  return found;
+}
+
+std::shared_ptr<kernel::Thread> Threads::create(const Start &start) {
+  if (process_.exit_requested()) {
+    throw std::runtime_error("CreateThread while the process exits");
+  }
+  const std::uint32_t id = next_id_;
+  next_id_ += kThreadIdStride;
+  Record &record = records_[id];
+  record.thread =
+      std::make_unique<GuestThread>(process_,
+                                    GuestThread::Shape{
+                                        .id = id,
+                                        .stack_bytes = std::max(start.stack_bytes, GuestThread::kDefaultStackBytes),
+                                    });
+  record.object = std::make_shared<kernel::Thread>(id, start.suspended);
+  ++live_;
+  lucent::info("threads", "thread {:#x} created at {:#010x}", id, start.routine);
+  record.host = std::jthread([this, &record, start] {
+    body(record, start);
+  });
+  return record.object;
+}
+
+void Threads::body(Record &record, Start start) {
+  const std::lock_guard running(process_.guest_lock());
+  GuestThread &thread = *record.thread;
+  std::uint32_t code = 0;
+  try {
+    wait_runnable(thread);
+    if (!process_.exit_requested()) {
+      process_.notify_thread(thread, kDllThreadAttach);
+    }
+    if (!process_.exit_requested() && !thread.exiting()) {
+      const std::array args{start.parameter};
+      code = thread.call(start.routine, args);
+    }
+    code = thread.take_exit().value_or(code);
+    if (!process_.exit_requested()) {
+      process_.notify_thread(thread, kDllThreadDetach);
+    }
+  } catch (const std::exception &failure) {
+    process_.fail(std::format("thread {:#x}: {}", thread.id(), failure.what()));
+  }
+  // A thread the process exit ended takes the process's exit code, as on Windows.
+  code = process_.exit_code().value_or(code);
+  lucent::info("threads", "thread {:#x} exited with {:#x}", thread.id(), code);
+  process_.dispatcher().change([&](const kernel::Held &held) {
+    record.object->exit(held, code);
+  });
+  --live_;
+  record.thread.reset();
+}
+
+void Threads::wait_runnable(const GuestThread &thread) {
+  kernel::Thread &object = *records_.at(thread.id()).object;
+  if (!object.suspended()) {
+    return;
+  }
+  const std::array<kernel::Waitable *, 1> objects{&object.runnable()};
+  static_cast<void>(process_.wait({.objects = objects, .all = false, .timeout = std::nullopt, .thread = thread.id()}));
+}
+
+void Threads::join() {
+  for (;;) {
+    std::vector<std::jthread> hosts;
+    {
+      const std::lock_guard held(process_.guest_lock());
+      for (auto &[id, record] : records_) {
+        if (record.host.joinable()) {
+          hosts.push_back(std::move(record.host));
+        }
+      }
+    }
+    if (hosts.empty()) {
+      return;
+    }
+    for (std::jthread &host : hosts) {
+      host.join();
+    }
+  }
+}
+
+} // namespace win32guest::process

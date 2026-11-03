@@ -9,51 +9,77 @@
 #include <lucent/log.h>
 
 #include <cstdint>
-#include <memory>
+#include <optional>
 #include <span>
 #include <string>
+#include <utility>
 
 namespace win32guest::process {
 
 class Process;
 
-// One guest thread: its CPU, stack, thread environment block (at FS) and JIT engine. Guest code
-// runs only inside call(), which returns when the called function returns to the host.
+// One guest thread: its CPU, stack and thread environment block (at FS). Guest code runs only
+// inside call(), through the process's GuestCode, while the caller holds the guest lock; a spent
+// run budget yields the lock to the other guest threads.
 class GuestThread {
 public:
-  GuestThread(Process &process, std::uint32_t thread_id);
+  // A thread's stack unless CreateThread asks for more.
+  static constexpr std::uint32_t kDefaultStackBytes = 1u << 20;
+
+  struct Shape {
+    std::uint32_t id;
+    std::uint32_t stack_bytes;
+  };
+  GuestThread(Process &process, Shape shape);
+  // Releases the stack and TEB.
+  ~GuestThread();
+  GuestThread(const GuestThread &) = delete;
+  GuestThread &operator=(const GuestThread &) = delete;
+  GuestThread(GuestThread &&) = delete;
+  GuestThread &operator=(GuestThread &&) = delete;
 
   // Calls a guest __stdcall function and returns its EAX. A host service may call while the thread
   // is inside another call; the outer call's CPU state is restored on return. Throws std::runtime_error naming the
   // guest address and reason when the run stops for anything but the return, including a call to
-  // an unimplemented import; returns early, with EAX unspecified, when the process asks to exit.
+  // an unimplemented import; returns early, with EAX unspecified, when the process or the thread
+  // asks to exit.
   std::uint32_t call(std::uint32_t address, std::span<const std::uint32_t> args);
 
   [[nodiscard]] std::uint32_t teb() const {
     return teb_;
   }
-
-private:
-  struct EngineDeleter {
-    void operator()(X86pJitEngine *engine) const {
-      x86p_jit_engine_destroy(engine);
-    }
-  };
-
-  static int intercept(const X86pCpu *cpu, void *user, void *run_user);
-  static int boundary(std::uint32_t eip, void *user);
-  static std::uint32_t run_stop(void *run_user);
-  static X86pJitDispatchResult dispatch(X86pCpu *cpu, void *user, void *run_user);
+  [[nodiscard]] std::uint32_t id() const {
+    return id_;
+  }
+  // Where a run of this thread ends: the address call() returns to the host through.
+  [[nodiscard]] std::uint32_t return_address() const {
+    return thunks_.return_address();
+  }
+  // ExitThread: every call() on this thread returns, and the thread ends with `code`.
+  void request_exit(std::uint32_t code) {
+    exit_code_ = code;
+  }
+  [[nodiscard]] bool exiting() const {
+    return exit_code_.has_value();
+  }
+  // The ExitThread code, cleared so thread detach can still call into the guest.
+  std::optional<std::uint32_t> take_exit() {
+    return std::exchange(exit_code_, std::nullopt);
+  }
+  // GuestCode's dispatch for this thread: the host service at a thunk, or the end of a call.
   X86pJitDispatchResult service(X86pCpu &cpu);
 
+private:
   X86pCpu cpu_{};
   Process &process_;
   imports::ThunkTable &thunks_;
-  std::unique_ptr<X86pJitEngine, EngineDeleter> engine_;
   lucent::Channel calls_channel_{"imports.calls"};
   std::string stop_reason_; // set by a dispatch that ends the run for an error
+  std::uint32_t stack_base_ = 0;
   std::uint32_t stack_top_ = 0;
   std::uint32_t teb_ = 0;
+  std::uint32_t id_;
+  std::optional<std::uint32_t> exit_code_;
 };
 
 } // namespace win32guest::process

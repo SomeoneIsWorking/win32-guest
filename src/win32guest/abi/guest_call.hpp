@@ -29,6 +29,13 @@ public:
 
   // The value the service returns in EAX; the thread returns to the caller after the service.
   void ret(std::uint32_t eax);
+  // The service set EIP and ESP itself, so the thread continues there instead of returning.
+  void transfer() {
+    transferred_ = true;
+  }
+  [[nodiscard]] bool transferred() const {
+    return transferred_;
+  }
 
   [[nodiscard]] X86pCpu &cpu() {
     return cpu_;
@@ -40,6 +47,7 @@ public:
 private:
   X86pCpu &cpu_;
   const memory::AddressSpace &memory_;
+  bool transferred_ = false;
 };
 
 } // namespace win32guest::abi

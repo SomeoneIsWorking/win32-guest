@@ -3,14 +3,17 @@
 #include "win32guest/services/kernel32_debug.hpp"
 #include "win32guest/services/kernel32_directories.hpp"
 #include "win32guest/services/kernel32_environment.hpp"
+#include "win32guest/services/kernel32_exceptions.hpp"
 #include "win32guest/services/kernel32_file.hpp"
 #include "win32guest/services/kernel32_handles.hpp"
 #include "win32guest/services/kernel32_heap.hpp"
+#include "win32guest/services/kernel32_locks.hpp"
 #include "win32guest/services/kernel32_paths.hpp"
 #include "win32guest/services/kernel32_process.hpp"
 #include "win32guest/services/kernel32_sync.hpp"
 #include "win32guest/services/kernel32_sync_objects.hpp"
 #include "win32guest/services/kernel32_text.hpp"
+#include "win32guest/services/kernel32_threads.hpp"
 #include "win32guest/services/kernel32_time.hpp"
 #include "win32guest/services/kernel32_virtual_memory.hpp"
 #include "win32guest/services/shell32_command_line.hpp"
@@ -24,14 +27,17 @@ imports::Catalog standard_catalog() {
   catalog.add(kernel32_debug());
   catalog.add(kernel32_directories());
   catalog.add(kernel32_environment());
+  catalog.add(kernel32_exceptions());
   catalog.add(kernel32_file());
   catalog.add(kernel32_handles());
   catalog.add(kernel32_heap());
+  catalog.add(kernel32_locks());
   catalog.add(kernel32_paths());
   catalog.add(kernel32_process());
   catalog.add(kernel32_sync());
   catalog.add(kernel32_sync_objects());
   catalog.add(kernel32_text());
+  catalog.add(kernel32_threads());
   catalog.add(kernel32_time());
   catalog.add(kernel32_virtual_memory());
   catalog.add(shell32_command_line());

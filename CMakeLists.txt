@@ -34,27 +34,35 @@ add_library(win32guest STATIC
   src/win32guest/kernel/dispatcher.cpp
   src/win32guest/kernel/handle_table.cpp
   src/win32guest/kernel/object_namespace.cpp
+  src/win32guest/kernel/processors.cpp
   src/win32guest/kernel/sync_objects.cpp
   src/win32guest/loader/module_loader.cpp
   src/win32guest/memory/address_space.cpp
   src/win32guest/memory/guest_heaps.cpp
   src/win32guest/process/environment.cpp
+  src/win32guest/process/guest_code.cpp
+  src/win32guest/process/guest_lock.cpp
   src/win32guest/process/guest_thread.cpp
   src/win32guest/process/process.cpp
   src/win32guest/process/static_tls.cpp
+  src/win32guest/process/structured_exceptions.cpp
+  src/win32guest/process/threads.cpp
   src/win32guest/process/tls_indices.cpp
   src/win32guest/services/guest_buffers.cpp
   src/win32guest/services/kernel32_debug.cpp
   src/win32guest/services/kernel32_directories.cpp
   src/win32guest/services/kernel32_environment.cpp
+  src/win32guest/services/kernel32_exceptions.cpp
   src/win32guest/services/kernel32_file.cpp
   src/win32guest/services/kernel32_handles.cpp
   src/win32guest/services/kernel32_heap.cpp
+  src/win32guest/services/kernel32_locks.cpp
   src/win32guest/services/kernel32_paths.cpp
   src/win32guest/services/kernel32_process.cpp
   src/win32guest/services/kernel32_sync.cpp
   src/win32guest/services/kernel32_sync_objects.cpp
   src/win32guest/services/kernel32_text.cpp
+  src/win32guest/services/kernel32_threads.cpp
   src/win32guest/services/kernel32_time.cpp
   src/win32guest/services/kernel32_virtual_memory.cpp
   src/win32guest/services/shell32_command_line.cpp

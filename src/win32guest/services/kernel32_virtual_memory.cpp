@@ -1,5 +1,6 @@
 #include "win32guest/services/kernel32_virtual_memory.hpp"
 
+#include "win32guest/kernel/processors.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 
@@ -9,7 +10,6 @@
 #include <array>
 #include <format>
 #include <stdexcept>
-#include <thread>
 
 namespace win32guest::services {
 namespace {
@@ -37,7 +37,6 @@ constexpr std::uint32_t kHighestUserAddress = memory::kUserTop - 1;
 constexpr std::uint16_t kProcessorArchitectureIntel = 0;
 constexpr std::uint32_t kProcessorIntelPentium = 586;
 constexpr std::uint16_t kProcessorLevel = 6;
-constexpr std::uint32_t kProcessorMaskBits = 32;
 
 std::uint32_t page_down(std::uint32_t address) {
   return address / memory::kPageSize * memory::kPageSize;
@@ -245,9 +244,7 @@ void global_memory_status(abi::GuestCall &call, process::Process &process) {
 void get_system_info(abi::GuestCall &call, process::Process &process) {
   const memory::AddressSpace &space = process.memory();
   const std::uint32_t info = call.arg(0);
-  const std::uint32_t processors =
-      std::clamp<std::uint32_t>(std::thread::hardware_concurrency(), 1, kProcessorMaskBits);
-  const std::uint32_t mask = processors == kProcessorMaskBits ? 0xffffffffU : (1U << processors) - 1;
+  const auto [processors, mask] = kernel::guest_processors();
   store32(space, info, kProcessorArchitectureIntel);
   store32(space, info + 4, memory::kPageSize);
   store32(space, info + 8, kLowestUserAddress);

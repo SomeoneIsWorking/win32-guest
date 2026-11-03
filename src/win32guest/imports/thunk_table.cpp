@@ -30,20 +30,20 @@ std::uint32_t ThunkTable::bind(ImportName name) {
   if (auto found = by_key_.find(key); found != by_key_.end()) {
     return found->second;
   }
-  if (thunks_.size() + 1 >= kCapacity) {
+  if (thunks_.size() + kReserved >= kCapacity) {
     throw std::runtime_error("import thunk range is full binding " + key);
   }
   thunks_.push_back({std::string(name.dll), std::string(name.symbol), catalog_.find(name), 0});
-  const std::uint32_t address = base_ + static_cast<std::uint32_t>(thunks_.size()) * kStride;
+  const std::uint32_t address = base_ + static_cast<std::uint32_t>(thunks_.size() - 1 + kReserved) * kStride;
   by_key_.emplace(std::move(key), address);
   return address;
 }
 
 Thunk *ThunkTable::at(std::uint32_t address) {
-  if (!contains(address) || address % kStride != base_ % kStride || address == base_) {
+  if (!contains(address) || address % kStride != base_ % kStride || address - base_ < kReserved * kStride) {
     return nullptr;
   }
-  const std::uint32_t index = (address - base_) / kStride - 1;
+  const std::uint32_t index = (address - base_) / kStride - kReserved;
   return index < thunks_.size() ? &thunks_[index] : nullptr;
 }
 

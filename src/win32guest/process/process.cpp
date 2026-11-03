@@ -5,6 +5,7 @@
 
 #include <lucent/log.h>
 
+#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <stdexcept>
@@ -13,6 +14,9 @@ namespace win32guest::process {
 namespace {
 
 constexpr std::uint32_t kDllProcessAttach = 1;
+constexpr std::uint32_t kDllThreadDetach = 3;
+// The exit code of a process whose guest execution failed: STATUS_UNSUCCESSFUL.
+constexpr std::uint32_t kFailureExitCode = 0xc0000001;
 // PEB fields; the OS version is Windows 7 SP1, the oldest the retail titles we run support.
 constexpr std::uint32_t kPebImageBase = 0x08;
 constexpr std::uint32_t kPebProcessHeap = 0x18;
@@ -42,9 +46,10 @@ Process::Process(const image::ImageFile &executable, const imports::Catalog &cat
     : paths_(std::move(options.mounts)), executable_path_(guest_executable_path(paths_, executable)),
       current_directory_(executable_path_.substr(0, executable_path_.rfind('\\'))), heaps_(space_),
       environment_(options.environment), desktop_(options.screen_width, options.screen_height),
-      thunks_(space_, catalog), loader_(space_, search_directories(executable, options), options.host_modules, thunks_),
+      thunks_(space_, catalog), code_(space_.memory(), thunks_),
+      loader_(space_, search_directories(executable, options), options.host_modules, thunks_),
       executable_(loader_.load_executable(executable)), peb_(make_peb(space_, executable_, heaps_.process_heap())),
-      static_tls_(space_, mapped_images(loader_)), main_thread_(std::make_unique<GuestThread>(*this, kMainThreadId)) {
+      static_tls_(space_, mapped_images(loader_)), threads_(*this) {
   const std::string line = "\"" + executable_path_ + "\"" + (options.arguments.empty() ? "" : " " + options.arguments);
   const auto utf16 = text::to_utf16(line, text::kUtf8CodePage);
   if (!utf16) {
@@ -104,7 +109,7 @@ Process::make_peb(memory::AddressSpace &space, const image::MappedImage &executa
   return *peb;
 }
 
-std::optional<std::uint32_t> Process::load_library(std::string_view name) {
+std::optional<std::uint32_t> Process::load_library(std::string_view name, GuestThread &caller) {
   std::optional<std::filesystem::path> file;
   std::string_view module = name;
   if (name.find_first_of("\\/") != std::string_view::npos) {
@@ -117,7 +122,7 @@ std::optional<std::uint32_t> Process::load_library(std::string_view name) {
   }
   const auto handle = loader_.load(module, file);
   if (handle) {
-    attach_mapped();
+    attach_mapped(caller);
   }
   return handle;
 }
@@ -130,55 +135,107 @@ std::vector<const image::MappedImage *> Process::mapped_images(const loader::Mod
   return images;
 }
 
-void Process::run_tls_callbacks(const image::MappedImage &image) {
-  if (image.tls() && !static_tls_.covers(image)) {
+void Process::run_tls_callbacks(const image::MappedImage &image, GuestThread &thread, std::uint32_t reason) {
+  if (reason == kDllProcessAttach && image.tls() && !static_tls_.covers(image)) {
     throw std::runtime_error(image.name() + " has static TLS but was loaded after process start");
   }
   for (const std::uint32_t callback : static_tls_.callbacks(image)) {
     if (exit_requested()) {
       return;
     }
-    lucent::info("process", "TLS callback {} at {:#010x}", image.name(), callback);
-    const std::array<std::uint32_t, 3> args{image.base(), kDllProcessAttach, 0};
-    main_thread_->call(callback, args);
+    lucent::info("process", "TLS callback {} at {:#010x} reason {}", image.name(), callback, reason);
+    const std::array<std::uint32_t, 3> args{image.base(), reason, 0};
+    thread.call(callback, args);
   }
 }
 
-void Process::attach_mapped() {
+void Process::attach_mapped(GuestThread &thread) {
   for (const image::MappedImage *module : loader_.initialization_order()) {
     const image::MappedImage &dll = *module;
     if (exit_requested()) {
       break;
     }
-    if (!attached_.insert(module).second) {
+    if (std::ranges::find(attached_, module) != attached_.end()) {
       continue;
     }
-    run_tls_callbacks(dll);
+    attached_.push_back(module);
+    run_tls_callbacks(dll, thread, kDllProcessAttach);
     if (dll.entry() == 0 || exit_requested()) {
       continue;
     }
     lucent::info("process", "DllMain {} at {:#010x}", dll.name(), dll.entry());
     const std::array<std::uint32_t, 3> args{dll.base(), kDllProcessAttach, 0};
-    if (main_thread_->call(dll.entry(), args) == 0 && !exit_requested()) {
+    if (thread.call(dll.entry(), args) == 0 && !exit_requested()) {
       throw std::runtime_error(dll.name() + " refused process attach");
     }
   }
 }
 
-std::uint32_t Process::run() {
-  attach_mapped();
-  run_tls_callbacks(executable_);
-  if (!exit_requested()) {
-    lucent::info("process", "entry {} at {:#010x}", executable_.name(), executable_.entry());
-    const std::uint32_t result = main_thread_->call(executable_.entry(), {});
-    if (!exit_requested()) {
-      request_exit(result);
+void Process::notify_thread(GuestThread &thread, std::uint32_t reason) {
+  std::vector<const image::MappedImage *> order{&executable_};
+  order.insert(order.end(), attached_.begin(), attached_.end());
+  if (reason == kDllThreadDetach) {
+    std::ranges::reverse(order);
+  }
+  for (const image::MappedImage *image : order) {
+    if (exit_requested()) {
+      return;
     }
+    run_tls_callbacks(*image, thread, reason);
+    if (image == &executable_ || image->entry() == 0 || loader_.thread_calls_disabled(image->base()) ||
+        exit_requested()) {
+      continue;
+    }
+    const std::array<std::uint32_t, 3> args{image->base(), reason, 0};
+    thread.call(image->entry(), args);
+  }
+}
+
+std::optional<std::size_t> Process::wait(const Wait &wait) {
+  const kernel::Dispatcher::Wait request{wait.objects, wait.all, wait.timeout, wait.thread, threads_.live() > 1};
+  const GuestLock::Released released(guest_lock_);
+  return dispatcher_.wait(request);
+}
+
+void Process::request_exit(std::uint32_t code) {
+  exit_code_ = code;
+  dispatcher_.stop();
+}
+
+void Process::fail(std::string reason) {
+  if (!failure_) {
+    failure_ = std::move(reason);
+  }
+  if (!exit_requested()) {
+    request_exit(kFailureExitCode);
+  }
+}
+
+std::uint32_t Process::run() {
+  {
+    const std::lock_guard running(guest_lock_);
+    GuestThread &main = threads_.main();
+    try {
+      attach_mapped(main);
+      run_tls_callbacks(executable_, main, kDllProcessAttach);
+      if (!exit_requested()) {
+        lucent::info("process", "entry {} at {:#010x}", executable_.name(), executable_.entry());
+        const std::uint32_t result = main.call(executable_.entry(), {});
+        if (!exit_requested()) {
+          request_exit(result);
+        }
+      }
+    } catch (const std::exception &failure) {
+      fail(failure.what());
+    }
+  }
+  threads_.join();
+  if (failure_) {
+    throw std::runtime_error(*failure_);
   }
   if (!exit_code_) {
     throw std::logic_error("the process ended without an exit code");
   }
-  lucent::info("process", "exit code {:#x}", *exit_code_);
   return *exit_code_;
 }
 

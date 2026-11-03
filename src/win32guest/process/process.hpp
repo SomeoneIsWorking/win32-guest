@@ -4,24 +4,30 @@
 #include "win32guest/image/image_file.hpp"
 #include "win32guest/imports/catalog.hpp"
 #include "win32guest/imports/thunk_table.hpp"
+#include "win32guest/kernel/address_objects.hpp"
 #include "win32guest/kernel/dispatcher.hpp"
 #include "win32guest/kernel/handle_table.hpp"
 #include "win32guest/kernel/object_namespace.hpp"
+#include "win32guest/kernel/sync_objects.hpp"
 #include "win32guest/loader/module_loader.hpp"
 #include "win32guest/memory/address_space.hpp"
 #include "win32guest/memory/guest_heaps.hpp"
 #include "win32guest/process/environment.hpp"
+#include "win32guest/process/guest_code.hpp"
+#include "win32guest/process/guest_lock.hpp"
 #include "win32guest/process/guest_thread.hpp"
 #include "win32guest/process/static_tls.hpp"
+#include "win32guest/process/structured_exceptions.hpp"
+#include "win32guest/process/threads.hpp"
 #include "win32guest/process/tls_indices.hpp"
 #include "win32guest/time/guest_clock.hpp"
 #include "win32guest/user/desktop.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
-#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -51,24 +57,31 @@ struct ProcessOptions {
 class Process {
 public:
   static constexpr std::uint32_t kProcessId = 0x1000;
-  static constexpr std::uint32_t kMainThreadId = 0x1004;
 
   // Maps `executable` and the guest DLLs it reaches beside it, binding every import.
   Process(const image::ImageFile &executable, const imports::Catalog &catalog, ProcessOptions options);
 
   // Runs each guest DLL's entry point for process attach, then the executable's entry point, until
-  // the process exits. Returns the exit code. Throws std::runtime_error when guest execution stops.
+  // the process exits, then waits for every guest thread to end. Returns the exit code. Throws
+  // std::runtime_error when guest execution stops on any thread.
   std::uint32_t run();
 
-  // LoadLibrary: the module `name` names (a module name or a guest path), loaded and attached
-  // with its dependencies; empty when there is no such module.
-  std::optional<std::uint32_t> load_library(std::string_view name);
+  // LoadLibrary on `caller`: the module `name` names (a module name or a guest path), loaded and
+  // attached with its dependencies; empty when there is no such module.
+  std::optional<std::uint32_t> load_library(std::string_view name, GuestThread &caller);
 
-  void request_exit(std::uint32_t code) {
-    exit_code_ = code;
-  }
+  // Every thread stops running guest code and every wait ends.
+  void request_exit(std::uint32_t code);
+  // A thread's guest execution stopped for `reason`: the process exits and run() throws it.
+  void fail(std::string reason);
+  // DLL_THREAD_ATTACH or DLL_THREAD_DETACH on `thread`: the TLS callbacks and the entry point of
+  // every attached image that has not disabled thread calls.
+  void notify_thread(GuestThread &thread, std::uint32_t reason);
   [[nodiscard]] bool exit_requested() const {
     return exit_code_.has_value();
+  }
+  [[nodiscard]] std::optional<std::uint32_t> exit_code() const {
+    return exit_code_;
   }
 
   [[nodiscard]] memory::AddressSpace &memory() {
@@ -76,6 +89,13 @@ public:
   }
   [[nodiscard]] imports::ThunkTable &thunks() {
     return thunks_;
+  }
+  [[nodiscard]] GuestCode &code() {
+    return code_;
+  }
+  // Held by the running guest thread; a service that blocks releases it (GuestLock::Released).
+  [[nodiscard]] GuestLock &guest_lock() {
+    return guest_lock_;
   }
   [[nodiscard]] loader::ModuleLoader &modules() {
     return loader_;
@@ -104,15 +124,32 @@ public:
   [[nodiscard]] kernel::Dispatcher &dispatcher() {
     return dispatcher_;
   }
+  // A guest thread's blocking wait: the dispatcher's, with the guest lock released.
+  struct Wait {
+    std::span<kernel::Waitable *const> objects;
+    bool all = false;
+    std::optional<std::chrono::milliseconds> timeout; // empty: INFINITE
+    std::uint32_t thread = 0;
+  };
+  std::optional<std::size_t> wait(const Wait &wait);
+  // The host objects behind guest CRITICAL_SECTION and SRWLOCK structures.
+  [[nodiscard]] kernel::AddressObjects<kernel::Mutex> &critical_sections() {
+    return critical_sections_;
+  }
+  [[nodiscard]] kernel::AddressObjects<kernel::SrwLock> &srw_locks() {
+    return srw_locks_;
+  }
   [[nodiscard]] kernel::HandleTable &handles() {
     return handles_;
   }
   [[nodiscard]] kernel::ObjectNamespace &names() {
     return names_;
   }
-  // Guest threads; only the main thread exists until CreateThread is implemented.
-  [[nodiscard]] std::size_t thread_count() const {
-    return 1;
+  [[nodiscard]] Threads &threads() {
+    return threads_;
+  }
+  [[nodiscard]] StructuredExceptions &exceptions() {
+    return exceptions_;
   }
   [[nodiscard]] const time::GuestClock &clock() const {
     return clock_;
@@ -153,10 +190,10 @@ private:
   std::uint32_t store(std::u16string_view units);
   std::uint32_t store_bytes(std::span<const std::uint8_t> data);
   // Runs the TLS callbacks and DllMain for process attach of every mapped guest DLL not yet
-  // attached, dependencies first.
-  void attach_mapped();
-  // `image`'s TLS callbacks with DLL_PROCESS_ATTACH.
-  void run_tls_callbacks(const image::MappedImage &image);
+  // attached, dependencies first, on `thread`.
+  void attach_mapped(GuestThread &thread);
+  // `image`'s TLS callbacks with `reason`.
+  void run_tls_callbacks(const image::MappedImage &image, GuestThread &thread, std::uint32_t reason);
   [[nodiscard]] static std::vector<const image::MappedImage *> mapped_images(const loader::ModuleLoader &loader);
   static std::uint32_t
   make_peb(memory::AddressSpace &space, const image::MappedImage &executable, std::uint32_t process_heap);
@@ -169,21 +206,27 @@ private:
   memory::GuestHeaps heaps_;
   TlsIndices tls_;
   kernel::Dispatcher dispatcher_;
+  kernel::AddressObjects<kernel::Mutex> critical_sections_;
+  kernel::AddressObjects<kernel::SrwLock> srw_locks_;
   kernel::HandleTable handles_;
   kernel::ObjectNamespace names_;
   Environment environment_;
   user::Desktop desktop_;
   imports::ThunkTable thunks_;
+  GuestCode code_;
+  GuestLock guest_lock_;
   loader::ModuleLoader loader_;
   const image::MappedImage &executable_;
   std::uint32_t peb_;
   StaticTls static_tls_;
-  std::unique_ptr<GuestThread> main_thread_;
-  std::set<const image::MappedImage *> attached_;
+  StructuredExceptions exceptions_{*this};
+  std::vector<const image::MappedImage *> attached_; // in attach order
   std::uint32_t command_line_ansi_ = 0;
   std::uint32_t command_line_wide_ = 0;
   std::uint32_t unhandled_filter_ = 0;
   std::optional<std::uint32_t> exit_code_;
+  std::optional<std::string> failure_;
+  Threads threads_; // last: its host threads end before anything they use
 };
 
 } // namespace win32guest::process

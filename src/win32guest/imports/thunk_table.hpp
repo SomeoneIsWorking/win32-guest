@@ -18,7 +18,8 @@ struct Thunk {
 };
 
 // The guest range whose addresses stand for host code: one address per bound import, plus the
-// return address a host-initiated guest call comes back to. The bytes there are INT3, so a thunk the
+// return address a host-initiated guest call comes back to and the one an exception handler the
+// host dispatched to returns to. The bytes there are INT3, so a thunk the
 // JIT ever executes traps instead of running whatever follows.
 class ThunkTable {
 public:
@@ -36,7 +37,10 @@ public:
   [[nodiscard]] std::uint32_t return_address() const {
     return base_;
   }
-  // The import a thunk address stands for; null for the return address and unbound slots.
+  [[nodiscard]] std::uint32_t handler_return_address() const {
+    return base_ + kStride;
+  }
+  // The import a thunk address stands for; null for the reserved addresses and unbound slots.
   [[nodiscard]] Thunk *at(std::uint32_t address);
 
   // Run end: one line per module of imports bound with no host service, then the totals.
@@ -44,11 +48,12 @@ public:
 
 private:
   static constexpr std::uint32_t kStride = 4;
+  static constexpr std::uint32_t kReserved = 2;
   static constexpr std::uint32_t kCapacity = 0x10000;
 
   const Catalog &catalog_;
   std::uint32_t base_ = 0;
-  std::vector<Thunk> thunks_; // thunks_[i] lives at base_ + (i + 1) * kStride
+  std::vector<Thunk> thunks_; // thunks_[i] lives at base_ + (i + kReserved) * kStride
   std::unordered_map<std::string, std::uint32_t> by_key_;
 };
 

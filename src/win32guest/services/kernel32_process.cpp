@@ -237,7 +237,7 @@ void get_module_file_name_w(abi::GuestCall &call, process::Process &process) {
 constexpr std::uint32_t kSearchFlags = 0x00000008 | 0x00001f00;
 
 void load_library(abi::GuestCall &call, process::Process &process, const std::string &name) {
-  if (auto handle = process.load_library(name)) {
+  if (auto handle = process.load_library(name, process.threads().running(call.thread_id()))) {
     call.ret(*handle);
     return;
   }

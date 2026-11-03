@@ -4,11 +4,13 @@
 |---|---|---|
 | PE loading, import binding, forwarders, DllMain order | verified | Borderlands 2 retail: every guest DLL attaches |
 | Run-time LoadLibrary with nested DllMain | verified | bifrost.dll loads d3dx9_43.dll from its DllMain |
-| Heaps, TLS, critical sections, interlocked, SList | partial | single guest thread only |
-| Events, mutexes, semaphores, waits | partial | single guest thread: an unsatisfiable infinite wait throws |
+| Guest threads: CreateThread, ExitThread, suspension, thread attach and detach, one running at a time under the guest lock | partial | Borderlands 2 retail starts its 16-thread pool, and the workers block on their work events |
+| Heaps, TLS, critical sections and SRW locks with contention, interlocked, SList | partial | what the Borderlands 2 boot has reached; condition variables missing |
+| Events, mutexes, semaphores, waits | partial | an infinite wait no other live thread can satisfy throws |
+| Structured exceptions: RaiseException, RtlUnwind | partial | MSVC SetThreadName's `__try/__except` resumes in its handler; CPU faults are not raised yet |
 | Time, environment, paths, code pages, version, modules | partial | what the Borderlands 2 boot has reached |
 | Virtual memory (Virtual*, memory status, system info), static TLS with callbacks | partial | Borderlands 2 retail boot past its CRT start-up; a module with TLS loaded after start is refused |
 | Directory creation and removal, WINMM timers, CommandLineToArgvW | partial | Borderlands 2 retail boot reaches CreateThread |
-| File handles, threads, USER32 windows, GDI, D3D9, audio, input | missing | — |
+| File handles, USER32 windows, GDI, D3D9, audio, input | missing | — |
 
 Current focus: whatever the consuming port's boot reaches next.
