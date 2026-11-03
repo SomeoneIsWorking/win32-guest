@@ -89,6 +89,7 @@ add_library(win32guest STATIC
   src/win32guest/services/winmm_time.cpp
   src/win32guest/services/winhttp_client.cpp
   src/win32guest/services/winsock_startup.cpp
+  src/win32guest/text/caseless.cpp
   src/win32guest/text/code_page.cpp
   src/win32guest/time/calendar.cpp
   src/win32guest/time/guest_clock.cpp

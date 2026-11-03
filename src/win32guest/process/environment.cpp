@@ -3,15 +3,10 @@
 #include "win32guest/files/known_folders.hpp"
 
 #include <format>
-#include <lucent/text.h>
 
 #include <algorithm>
 
 namespace win32guest::process {
-
-bool Environment::Caseless::operator()(std::string_view left, std::string_view right) const {
-  return lucent::text::ascii_lower(left) < lucent::text::ascii_lower(right);
-}
 
 Environment::Environment(const std::vector<std::pair<std::string, std::string>> &overrides) {
   const std::vector<std::pair<std::string, std::string>> standard{

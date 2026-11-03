@@ -1,5 +1,7 @@
 #pragma once
 
+#include "win32guest/text/caseless.hpp"
+
 #include <map>
 #include <optional>
 #include <string>
@@ -23,12 +25,7 @@ public:
   [[nodiscard]] std::vector<std::string> entries() const;
 
 private:
-  struct Caseless {
-    using is_transparent = void;
-    bool operator()(std::string_view left, std::string_view right) const;
-  };
-
-  std::map<std::string, std::string, Caseless> variables_;
+  std::map<std::string, std::string, text::CaselessLess> variables_;
 };
 
 } // namespace win32guest::process
