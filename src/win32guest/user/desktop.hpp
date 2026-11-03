@@ -1,14 +1,11 @@
 #pragma once
 
+#include "win32guest/user/geometry.hpp"
+
 #include <algorithm>
 #include <cstdint>
 
 namespace win32guest::user {
-
-struct Point {
-  std::int32_t x;
-  std::int32_t y;
-};
 
 // The guest's one monitor and its cursor. The host window and input layer move the cursor; the
 // guest reads and sets it through USER32.

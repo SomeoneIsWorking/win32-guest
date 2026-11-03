@@ -2,49 +2,22 @@
 
 #include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/process/process.hpp"
-#include "win32guest/services/guest_buffers.hpp"
+#include "win32guest/services/resource_arguments.hpp"
 
 #include <array>
-#include <charconv>
-#include <string>
 
 namespace win32guest::services {
 namespace {
 
-// A name or type argument below this is an integer ID (MAKEINTRESOURCE).
-constexpr std::uint32_t kIntegerResourceLimit = 0x10000;
-
-// HMODULE 0 is the executable; a module host services provide has no resources.
-const image::MappedImage *module_of(process::Process &process, std::uint32_t handle) {
-  return handle == 0 ? &process.executable() : process.modules().image_at(handle);
-}
-
-// FindResource's key rule: an integer ID, "#<decimal>" as that ID, or a name.
-image::ResourceKey key_arg(abi::GuestCall &call, unsigned index, bool wide_strings) {
-  if (call.arg(index) < kIntegerResourceLimit) {
-    return static_cast<std::uint16_t>(call.arg(index));
-  }
-  std::u16string name = wide_strings ? call.wide_string_arg(index) : wide(utf8_from_ansi(call.string_arg(index)));
-  if (name.size() > 1 && name[0] == u'#') {
-    const std::string digits(name.begin() + 1, name.end());
-    std::uint16_t id = 0;
-    const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), id);
-    if (error == std::errc() && end == digits.data() + digits.size()) {
-      return id;
-    }
-  }
-  return name;
-}
-
 // (module, name, type)
 void find_resource(abi::GuestCall &call, process::Process &process, bool wide_strings) {
-  const image::MappedImage *module = module_of(process, call.arg(0));
+  const image::MappedImage *module = resource_module(process, call.arg(0));
   if (module == nullptr) {
     call.set_last_error(kErrorInvalidHandle);
     call.ret(0);
     return;
   }
-  const auto found = module->find_resource(key_arg(call, 2, wide_strings), key_arg(call, 1, wide_strings));
+  const auto found = module->find_resource(resource_key(call, 2, wide_strings), resource_key(call, 1, wide_strings));
   if (!found) {
     call.set_last_error(kErrorResourceNameNotFound);
     call.ret(0);
@@ -62,7 +35,7 @@ void find_resource_w(abi::GuestCall &call, process::Process &process) {
 }
 
 std::optional<X86pPeResource> resource_arg(abi::GuestCall &call, process::Process &process) {
-  const image::MappedImage *module = module_of(process, call.arg(0));
+  const image::MappedImage *module = resource_module(process, call.arg(0));
   auto found = module == nullptr ? std::nullopt : module->resource_at(call.arg(1));
   if (!found) {
     call.set_last_error(kErrorInvalidHandle);

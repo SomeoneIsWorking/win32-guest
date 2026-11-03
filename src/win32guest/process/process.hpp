@@ -26,6 +26,12 @@
 #include "win32guest/registry/registry.hpp"
 #include "win32guest/time/guest_clock.hpp"
 #include "win32guest/user/desktop.hpp"
+#include "win32guest/user/host_windows.hpp"
+#include "win32guest/user/icons.hpp"
+#include "win32guest/user/message_queues.hpp"
+#include "win32guest/user/user_handles.hpp"
+#include "win32guest/user/window_classes.hpp"
+#include "win32guest/user/windows.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -55,6 +61,8 @@ struct ProcessOptions {
   // The guest's monitor resolution.
   std::int32_t screen_width = 1920;
   std::int32_t screen_height = 1080;
+  // Host windows stay unmapped while the guest sees them shown: the mode tools run in.
+  bool hidden_windows = false;
   // The port's own service state, one object per concern.
   std::vector<std::unique_ptr<HostExtension>> extensions;
 };
@@ -121,6 +129,24 @@ public:
   }
   [[nodiscard]] user::Desktop &desktop() {
     return desktop_;
+  }
+  [[nodiscard]] user::UserHandles &user_handles() {
+    return user_handles_;
+  }
+  [[nodiscard]] user::Windows &windows() {
+    return windows_;
+  }
+  [[nodiscard]] user::Icons &icons() {
+    return icons_;
+  }
+  [[nodiscard]] user::WindowClasses &window_classes() {
+    return window_classes_;
+  }
+  [[nodiscard]] user::MessageQueues &message_queues() {
+    return message_queues_;
+  }
+  [[nodiscard]] user::HostWindows &host_windows() {
+    return host_windows_;
   }
   [[nodiscard]] net::Winsock &winsock() {
     return winsock_;
@@ -239,6 +265,12 @@ private:
   kernel::ObjectNamespace names_;
   Environment environment_;
   user::Desktop desktop_;
+  user::HostWindows host_windows_;
+  user::UserHandles user_handles_;
+  user::Windows windows_{user_handles_};
+  user::Icons icons_;
+  user::WindowClasses window_classes_;
+  user::MessageQueues message_queues_;
   net::Winsock winsock_;
   com::Apartments apartments_;
   registry::Registry registry_;

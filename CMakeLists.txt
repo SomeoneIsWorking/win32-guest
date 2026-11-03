@@ -91,18 +91,32 @@ add_library(win32guest STATIC
   src/win32guest/services/named_objects.cpp
   src/win32guest/services/oleaut32_strings.cpp
   src/win32guest/services/powrprof_power.cpp
+  src/win32guest/services/resource_arguments.cpp
   src/win32guest/services/shell32_command_line.cpp
   src/win32guest/services/shell32_folders.cpp
   src/win32guest/services/standard_catalog.cpp
+  src/win32guest/services/user32_classes.cpp
   src/win32guest/services/user32_input.cpp
+  src/win32guest/services/user32_messages.cpp
+  src/win32guest/services/user32_resources.cpp
+  src/win32guest/services/user32_windows.cpp
+  src/win32guest/services/window_messages.cpp
   src/win32guest/services/winmm_time.cpp
   src/win32guest/services/winhttp_client.cpp
+  src/win32guest/services/wininet_client.cpp
   src/win32guest/services/winsock_sockets.cpp
   src/win32guest/services/winsock_startup.cpp
   src/win32guest/text/caseless.cpp
   src/win32guest/text/code_page.cpp
   src/win32guest/time/calendar.cpp
   src/win32guest/time/guest_clock.cpp
+  src/win32guest/user/host_windows.cpp
+  src/win32guest/user/icons.cpp
+  src/win32guest/user/message_queues.cpp
+  src/win32guest/user/user_handles.cpp
+  src/win32guest/user/window.cpp
+  src/win32guest/user/window_classes.cpp
+  src/win32guest/user/windows.cpp
 )
 # WinHTTP runs over libcurl.
 find_package(CURL 7.85 QUIET)
@@ -110,9 +124,15 @@ if(NOT CURL_FOUND)
   message(FATAL_ERROR "libcurl 7.85 or newer with headers is required: sudo dnf install libcurl-devel (Fedora), "
                       "sudo apt install libcurl4-openssl-dev (Debian/Ubuntu), brew install curl (macOS)")
 endif()
+# Guest windows stand on SDL3 windows.
+find_package(SDL3 3.2 CONFIG QUIET COMPONENTS SDL3-shared)
+if(NOT SDL3_FOUND)
+  message(FATAL_ERROR "SDL3 3.2 or newer with headers is required: sudo dnf install SDL3-devel (Fedora), "
+                      "sudo apt install libsdl3-dev (Debian/Ubuntu), brew install sdl3 (macOS)")
+endif()
 add_library(win32guest::win32guest ALIAS win32guest)
 target_include_directories(win32guest PUBLIC src)
-target_link_libraries(win32guest PUBLIC x86port_runtime lucent::lucent PRIVATE CURL::libcurl)
+target_link_libraries(win32guest PUBLIC x86port_runtime lucent::lucent PRIVATE CURL::libcurl SDL3::SDL3-shared)
 target_compile_options(win32guest PRIVATE -Wall -Wextra -Werror)
 
 # Direct3D 9 over DXVK native, for a consumer that turns it on and puts DXVK's prefix on CMAKE_PREFIX_PATH.

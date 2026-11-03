@@ -1,7 +1,7 @@
 # Codemap
 
 Dependency direction: `services -> process -> loader, files, com, net, registry, memory, text, time, user
--> kernel, image, imports, abi -> x86port`; `files` builds its handles on `kernel::KernelObject`. Lucent (logging, text) may be used anywhere; nothing reads the
+-> kernel, image, imports, abi -> x86port`; `user` links SDL3; `files` builds its handles on `kernel::KernelObject`. Lucent (logging, text) may be used anywhere; nothing reads the
 environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` target (`WIN32GUEST_D3D9`), which links DXVK native's `dxvk-d3d9` from the consumer's prefix; it sits beside `services`.
 
 | Module | Owns | Entry point |
@@ -17,7 +17,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `abi/guest_call` | one guest call into a host service: arguments, string arguments, last error and thread id from the TEB, the EAX result, or a transfer when the service set EIP and ESP itself | `abi::GuestCall` |
 | `process/guest_lock` | the one lock a guest thread holds to run guest code or a host service, taken in arrival order; released around blocking waits | `process::GuestLock` |
 | `process/guest_code` | the process's one JIT engine, shared by every thread, the running thread being the run's user | `process::GuestCode` |
-| `process/guest_thread` | one guest thread: CPU (Windows FPU start state), stack, TEB, its ExitThread request; nested host-to-guest calls, yielding the guest lock when a run budget is spent | `process::GuestThread::call` |
+| `process/guest_thread` | one guest thread: CPU (Windows FPU start state), stack, TEB, its ExitThread request; nested host-to-guest calls, with structures a service passes on the guest stack (`StackBlock`), yielding the guest lock when a run budget is spent | `process::GuestThread::call` |
 | `process/threads` | the guest threads: the main thread, CreateThread's host threads with thread attach and detach, suspension, the join at process exit | `process::Threads` |
 | `process/structured_exceptions` | x86 SEH over the FS:[0] chain: RaiseException dispatch with its state on the guest stack, handler returns, RtlUnwind | `process::StructuredExceptions` |
 | `process/host_extension` | the port's own service state, handed over in `ProcessOptions::extensions` and found by type | `process::HostExtension`, `Process::extension` |
@@ -50,11 +50,20 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `text/caseless` | Windows's caseless name order (environment variables, registry names) | `text::CaselessLess` |
 | `text/code_page` | code pages 1252, 437 and UTF-8 to and from UTF-16 | `text::to_utf16`, `text::from_utf16` |
 | `time/` | the process clock (file time, 10 MHz counter, ticks); SYSTEMTIME and the host time zone offset | `time::GuestClock`, `time::to_system_time` |
-| `user/desktop` | the monitor size and cursor position | `user::Desktop` |
+| `user/desktop`, `user/geometry` | the monitor size and cursor position; POINT and RECT | `user::Desktop`, `user::Rect` |
+| `user/user_handles` | USER handles (HWND, HICON, HCURSOR), a namespace apart from kernel handles | `user::UserHandles` |
+| `user/icons` | LoadIcon and LoadCursor's shared handles, one per resource or stock ID | `user::Icons` |
+| `user/window_classes` | registered window classes by caseless name and by atom | `user::WindowClasses` |
+| `user/window` | one guest window: class, procedure, styles, text, rectangle, window longs and extra bytes, its host window; the non-client frame rule (AdjustWindowRectEx at Windows 10 metrics) | `user::Window`, `user::frame_insets` |
+| `user/windows` | the HWNDs, the host window behind each, and which window is active, focused, foreground and capturing | `user::Windows` |
+| `user/message_queues` | each thread's posted messages and quit request; the wait a poster wakes | `user::MessageQueues` |
+| `user/host_windows` | SDL3 video on the main thread: host windows (unmapped in hidden mode), sized to the guest client area and placed by the host, their events, the event wait and its wake | `user::HostWindows` |
+| `services/window_messages` | SendMessage on the owning thread, DestroyWindow's messages, activation and focus messages, host window events as the messages Windows sends, guest RECT, POINT and class arguments | `services::send_message`, `services::deliver_host_events` |
+| `services/resource_arguments` | the HMODULE and resource name or ID arguments FindResource, LoadIcon and LoadCursor share | `services::resource_key` |
 | `services/guest_buffers` | the Win32 buffer conventions services share: character buffers, text conversions, guest scalars | `services::copy_narrow`, `services::load32` |
 | `services/named_objects` | the Create*/Open* name argument and the rule that a named create opens the live object with ERROR_ALREADY_EXISTS | `services::object_name`, `services::create_object` |
 | `services/guest_files` | a file service's path argument resolved to its mount, the missing-path error, the read-only refusal, file attributes and WIN32_FILE_ATTRIBUTE_DATA | `services::resolve_path`, `services::may_write` |
-| `services/advapi32_*`, `services/kernel32_*`, `services/user32_*`, `services/shell32_*`, `services/ole32_*`, `services/oleaut32_*`, `services/winsock_*` (WSOCK32 and WS2_32 by ordinal, each DLL's own numbering), `services/winhttp_*`, `services/powrprof_*` | host services, one file per DLL concern | each file's `<dll>_<concern>()` |
+| `services/advapi32_*`, `services/kernel32_*`, `services/user32_*`, `services/shell32_*`, `services/ole32_*`, `services/oleaut32_*`, `services/winsock_*` (WSOCK32 and WS2_32 by ordinal, each DLL's own numbering), `services/winhttp_*`, `services/wininet_*`, `services/powrprof_*` | host services, one file per DLL concern | each file's `<dll>_<concern>()` |
 | `d3d9/bridge` (target `win32guest::d3d9`, DXVK native) | the guest's Direct3D 9: DXVK objects as guest proxies, `Direct3DCreate9` and each interface's slot table in vtable order | `d3d9::Bridge`, `d3d9::add_d3d9_services` |
 | `d3d9/method_marshal` | one guest stdcall COM call onto the DXVK method: scalars, pointer-free structures copied in and out, interfaces to and from their proxies; the only header that sees DXVK's Windows types | `d3d9::Forward`, `d3d9::Argument` |
 | `d3d9/direct3d9` | IDirect3D9: adapter, mode, format and caps queries | `interface_slots<IDirect3D9>` |

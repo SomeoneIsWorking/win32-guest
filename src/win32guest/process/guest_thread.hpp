@@ -45,6 +45,27 @@ public:
   // asks to exit.
   std::uint32_t call(std::uint32_t address, std::span<const std::uint32_t> args);
 
+  // Guest stack below ESP holding a structure a service passes by address to call(); ESP is
+  // restored when the block ends, before the service returns.
+  class StackBlock {
+  public:
+    StackBlock(GuestThread &thread, std::span<const std::uint8_t> bytes);
+    ~StackBlock();
+    StackBlock(const StackBlock &) = delete;
+    StackBlock &operator=(const StackBlock &) = delete;
+    StackBlock(StackBlock &&) = delete;
+    StackBlock &operator=(StackBlock &&) = delete;
+
+    [[nodiscard]] std::uint32_t address() const {
+      return address_;
+    }
+
+  private:
+    GuestThread &thread_;
+    std::uint32_t reserved_;
+    std::uint32_t address_;
+  };
+
   [[nodiscard]] std::uint32_t teb() const {
     return teb_;
   }

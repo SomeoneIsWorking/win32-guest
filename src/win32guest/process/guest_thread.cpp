@@ -109,6 +109,19 @@ X86pJitDispatchResult GuestThread::service(X86pCpu &cpu) {
   return process_.exit_requested() || exiting() ? kX86pDispatchUnwind : kX86pDispatchContinue;
 }
 
+GuestThread::StackBlock::StackBlock(GuestThread &thread, std::span<const std::uint8_t> bytes)
+    : thread_(thread), reserved_((static_cast<std::uint32_t>(bytes.size()) + 3U) & ~3U),
+      address_(thread.cpu_.reg[kX86pEsp] - reserved_) {
+  if (address_ < thread.stack_base_ || !thread.process_.memory().write(address_, bytes)) {
+    throw std::runtime_error("guest stack overflow passing a structure to a guest call");
+  }
+  thread.cpu_.reg[kX86pEsp] = address_;
+}
+
+GuestThread::StackBlock::~StackBlock() {
+  thread_.cpu_.reg[kX86pEsp] += reserved_;
+}
+
 std::uint32_t GuestThread::call(std::uint32_t address, std::span<const std::uint32_t> args) {
   memory::AddressSpace &space = process_.memory();
   const X86pCpu caller = cpu_;

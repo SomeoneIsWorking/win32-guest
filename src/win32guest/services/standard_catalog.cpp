@@ -26,8 +26,13 @@
 #include "win32guest/services/powrprof_power.hpp"
 #include "win32guest/services/shell32_command_line.hpp"
 #include "win32guest/services/shell32_folders.hpp"
+#include "win32guest/services/user32_classes.hpp"
 #include "win32guest/services/user32_input.hpp"
+#include "win32guest/services/user32_messages.hpp"
+#include "win32guest/services/user32_resources.hpp"
+#include "win32guest/services/user32_windows.hpp"
 #include "win32guest/services/winhttp_client.hpp"
+#include "win32guest/services/wininet_client.hpp"
 #include "win32guest/services/winmm_time.hpp"
 #include "win32guest/services/winsock_sockets.hpp"
 #include "win32guest/services/winsock_startup.hpp"
@@ -62,9 +67,14 @@ imports::Catalog standard_catalog() {
   catalog.add(powrprof_power());
   catalog.add(shell32_command_line());
   catalog.add(shell32_folders());
+  catalog.add(user32_classes());
   catalog.add(user32_input());
+  catalog.add(user32_messages());
+  catalog.add(user32_resources());
+  catalog.add(user32_windows());
   catalog.add(winmm_time());
   catalog.add(winhttp_client());
+  catalog.add(wininet_client());
   catalog.add(winsock_startup());
   catalog.add(winsock_sockets());
   return catalog;
