@@ -1,6 +1,7 @@
 #pragma once
 
 #include "win32guest/com/apartments.hpp"
+#include "win32guest/dinput/direct_input_objects.hpp"
 #include "win32guest/files/path_map.hpp"
 #include "win32guest/image/image_file.hpp"
 #include "win32guest/imports/catalog.hpp"
@@ -29,6 +30,7 @@
 #include "win32guest/user/host_windows.hpp"
 #include "win32guest/user/icons.hpp"
 #include "win32guest/user/message_queues.hpp"
+#include "win32guest/user/raw_mouse.hpp"
 #include "win32guest/user/user_handles.hpp"
 #include "win32guest/user/window_classes.hpp"
 #include "win32guest/user/windows.hpp"
@@ -146,6 +148,12 @@ public:
   }
   [[nodiscard]] user::MessageQueues &message_queues() {
     return message_queues_;
+  }
+  [[nodiscard]] dinput::DirectInputObjects &direct_input() {
+    return direct_input_;
+  }
+  [[nodiscard]] user::RawMouse &raw_mouse() {
+    return raw_mouse_;
   }
   [[nodiscard]] user::HostWindows &host_windows() {
     return host_windows_;
@@ -273,6 +281,8 @@ private:
   user::Icons icons_;
   user::WindowClasses window_classes_;
   user::MessageQueues message_queues_;
+  user::RawMouse raw_mouse_;
+  dinput::DirectInputObjects direct_input_;
   net::Winsock winsock_;
   com::Apartments apartments_;
   registry::Registry registry_;

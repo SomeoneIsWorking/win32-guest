@@ -1,6 +1,7 @@
 #pragma once
 
 #include "win32guest/user/geometry.hpp"
+#include "win32guest/user/raw_mouse.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -8,6 +9,7 @@
 #include <vector>
 
 struct SDL_Window;
+struct SDL_MouseMotionEvent;
 
 namespace win32guest::user {
 
@@ -22,6 +24,13 @@ struct HostEvent {
   Kind kind;
   std::uint32_t window; // the host window's id
   Point value;          // the new position or client size
+};
+
+// What the host reported since the last take: window events, then the mouse's changes. The
+// mouse changes' times are left for the receiver to stamp.
+struct HostInput {
+  std::vector<HostEvent> windows;
+  std::vector<MouseChange> mouse;
 };
 
 // The host's window system, SDL3 video, started with the first window and used only from the
@@ -49,7 +58,7 @@ public:
     return started_;
   }
   // Every host event that arrived since the last take.
-  std::vector<HostEvent> take_events();
+  HostInput take_events();
   // Until a host event arrives or wake() is called; on the main thread once started, without the
   // guest lock.
   void wait() const;
@@ -59,9 +68,16 @@ public:
 private:
   void start();
 
+  void take_motion(const SDL_MouseMotionEvent &motion, HostInput &input);
+  void take_wheel(float travel, HostInput &input);
+
   bool hidden_;
   bool started_ = false;
   std::uint32_t wake_event_ = 0;
+  // The fractions of a mickey and of a wheel unit the host reported and no change carried yet.
+  float motion_x_ = 0;
+  float motion_y_ = 0;
+  float wheel_ = 0;
 };
 
 } // namespace win32guest::user

@@ -90,7 +90,8 @@ bool destroy_window(process::Process &process, std::uint32_t thread, std::uint32
 }
 
 void deliver_host_events(process::Process &process, std::uint32_t thread) {
-  for (const user::HostEvent &event : process.host_windows().take_events()) {
+  const user::HostInput input = process.host_windows().take_events();
+  for (const user::HostEvent &event : input.windows) {
     const std::uint32_t handle = process.windows().by_host(event.window);
     const std::shared_ptr<user::Window> window = process.windows().get(handle);
     if (!window || window->thread() != thread) {
@@ -138,6 +139,11 @@ void deliver_host_events(process::Process &process, std::uint32_t thread) {
     case user::HostEvent::Kind::Restored:
       break;
     }
+  }
+  const auto time = static_cast<std::uint32_t>(process.clock().tick_count());
+  for (user::MouseChange change : input.mouse) {
+    change.time = time;
+    process.raw_mouse().publish(change);
   }
 }
 

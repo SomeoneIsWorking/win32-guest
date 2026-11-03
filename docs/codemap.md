@@ -1,6 +1,6 @@
 # Codemap
 
-Dependency direction: `services -> process -> loader, files, com, net, registry, memory, text, time, user
+Dependency direction: `services -> process -> loader, files, dinput, com, net, registry, memory, text, time, user
 -> kernel, image, imports, abi -> x86port`; `user` links SDL3; `files` builds its handles on `kernel::KernelObject`. Lucent (logging, text) may be used anywhere; nothing reads the
 environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` target (`WIN32GUEST_D3D9`), which links DXVK native's `dxvk-d3d9` from the consumer's prefix; it sits beside `services`.
 
@@ -14,6 +14,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `imports/thunk_table` | the INT3 guest range standing for host code: one address per bound import, the return-to-host address and the exception-handler return address | `imports::ThunkTable` |
 | `loader/module_loader` | mapping the executable and the guest DLLs it reaches, binding imports to guest exports (following forwarders) or thunks, host-owned module handles, GetProcAddress, LoadLibrary, DllMain order | `loader::ModuleLoader` |
 | `abi/win32_errors` | every Win32 error code a service sets or returns | `kError…` |
+| `abi/hresults` | the COM result codes services return; HRESULT_FROM_WIN32 | `kSOk`, `kE…`, `hresult_from_win32` |
 | `abi/guest_call` | one guest call into a host service: arguments, string arguments, last error and thread id from the TEB, the EAX result, or a transfer when the service set EIP and ESP itself | `abi::GuestCall` |
 | `process/guest_lock` | the one lock a guest thread holds to run guest code or a host service, taken in arrival order; released around blocking waits | `process::GuestLock` |
 | `process/guest_code` | the process's one JIT engine, shared by every thread, the running thread being the run's user; the optional block-entry profile and its report | `process::GuestCode` |
@@ -39,6 +40,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `registry/registry` | the process registry in memory: the four predefined roots, keys and typed values by caseless name, empty unless seeded; an opened key is a kernel handle | `registry::Registry`, `registry::Key` |
 | `com/apartments` | each thread's COM initialisation count and apartment model | `com::Apartments` |
 | `com/guest_vtables` | guest vtables whose slots are the thunks of a slot table of catalog services, one per table | `com::GuestVtables` |
+| `com/guid` | GUIDs in memory layout, compile-time literals, guest loads and the registry text form | `com::Guid`, `com::guid` |
 | `com/host_proxies` | guest objects standing for host COM objects: one 8-byte proxy per live host object, its cell reused when the host object goes | `com::HostProxies` |
 | `net/winsock` | the Winsock start-up count; the block each thread's inet_ntoa and gethostbyname results live in | `net::Winsock` |
 | `net/host_socket` | a SOCKET over a non-blocking host socket: Winsock's blocking mode and SO_RCVTIMEO/SO_SNDTIMEO, which bound the layer's own waits | `net::HostSocket` |
@@ -58,13 +60,17 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `user/windows` | the HWNDs, the host window behind each, and which window is active, focused, foreground and capturing | `user::Windows` |
 | `user/device_notifications` | RegisterDeviceNotification registrations, as USER handles | `user::DeviceNotification` |
 | `user/message_queues` | each thread's posted messages and quit request; the wait a poster wakes | `user::MessageQueues` |
-| `user/host_windows` | SDL3 video on the main thread: host windows (unmapped in hidden mode), sized to the guest client area and placed by the host, their events, the event wait and its wake | `user::HostWindows` |
-| `services/window_messages` | SendMessage on the owning thread, DestroyWindow's messages, activation and focus messages, host window events as the messages Windows sends, guest RECT, POINT and class arguments | `services::send_message`, `services::deliver_host_events` |
+| `user/host_windows` | SDL3 video on the main thread: host windows (unmapped in hidden mode), sized to the guest client area and placed by the host, their window events and the mouse's motion, wheel and button changes, the event wait and its wake | `user::HostWindows` |
+| `user/raw_mouse` | the host mouse's changes, numbered in order, fanned out to the sinks listening | `user::RawMouse`, `user::MouseSink` |
+| `dinput/mouse_format` | a guest DIDATAFORMAT matched against the system mouse's objects (three relative axes, five buttons) as DirectInput matches them | `dinput::load_mouse_format` |
+| `dinput/mouse_device` | GUID_SysMouse: data format, buffer size, cooperative level, foreground-bound acquisition listening to the raw mouse, buffered records with overflow, input lost on leaving the foreground; exclusive mode, absolute axes and immediate state are not modelled | `dinput::MouseDevice` |
+| `dinput/direct_input_objects` | the guest's IDirectInput8W and device objects with their reference counts | `dinput::DirectInputObjects` |
+| `services/window_messages` | SendMessage on the owning thread, DestroyWindow's messages, activation and focus messages, host window events as the messages Windows sends and host mouse changes to the raw mouse, guest RECT, POINT and class arguments | `services::send_message`, `services::deliver_host_events` |
 | `services/resource_arguments` | the HMODULE and resource name or ID arguments FindResource, LoadIcon and LoadCursor share | `services::resource_key` |
 | `services/guest_buffers` | the Win32 buffer conventions services share: character buffers, text conversions, guest scalars | `services::copy_narrow`, `services::load32` |
 | `services/named_objects` | the Create*/Open* name argument and the rule that a named create opens the live object with ERROR_ALREADY_EXISTS | `services::object_name`, `services::create_object` |
 | `services/guest_files` | a file service's path argument resolved to its mount, the missing-path error, the read-only refusal, file attributes and WIN32_FILE_ATTRIBUTE_DATA | `services::resolve_path`, `services::may_write` |
-| `services/advapi32_*`, `services/kernel32_*`, `services/user32_*`, `services/shell32_*`, `services/ole32_*`, `services/oleaut32_*`, `services/winsock_*` (WSOCK32 and WS2_32 by ordinal, each DLL's own numbering), `services/winhttp_*`, `services/wininet_*`, `services/powrprof_*` | host services, one file per DLL concern | each file's `<dll>_<concern>()` |
+| `services/advapi32_*`, `services/kernel32_*`, `services/user32_*`, `services/shell32_*`, `services/ole32_*`, `services/oleaut32_*`, `services/winsock_*` (WSOCK32 and WS2_32 by ordinal, each DLL's own numbering), `services/winhttp_*`, `services/wininet_*`, `services/powrprof_*`, `services/dinput8` (DirectInput8Create and the IDirectInput8W and system mouse slot tables; game controllers are XInput's, so the controller class enumerates none) | host services, one file per DLL concern | each file's `<dll>_<concern>()` |
 | `d3d9/bridge` (target `win32guest::d3d9`, DXVK native) | the guest's Direct3D 9: DXVK objects as guest proxies, `Direct3DCreate9` and each interface's slot table in vtable order | `d3d9::Bridge`, `d3d9::add_d3d9_services` |
 | `d3d9/method_marshal` | one guest stdcall COM call onto the DXVK method: scalars, pointer-free structures copied in and out, interfaces to and from their proxies; the only header that sees DXVK's Windows types | `d3d9::Forward`, `d3d9::Argument` |
 | `d3d9/direct3d9` | IDirect3D9: adapter, mode, format and caps queries | `interface_slots<IDirect3D9>` |

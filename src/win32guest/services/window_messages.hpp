@@ -71,7 +71,7 @@ void activate(process::Process &process, std::uint32_t thread, std::uint32_t win
 void set_focus(process::Process &process, std::uint32_t thread, std::uint32_t window);
 
 // Each host window event since the last delivery, as the messages Windows sends for it, to the
-// windows `thread` owns.
+// windows `thread` owns; then the host mouse's changes to the raw mouse.
 void deliver_host_events(process::Process &process, std::uint32_t thread);
 
 } // namespace win32guest::services

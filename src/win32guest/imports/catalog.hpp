@@ -39,6 +39,8 @@ class Catalog {
 public:
   // Throws std::logic_error when a module and symbol are registered twice.
   void add(std::span<const Service> services);
+  // The slots of a COM vtable that have a handler; the rest stay unimplemented.
+  void add_slots(std::span<const Service> slots);
   // The service for an import; null when none is registered.
   [[nodiscard]] const Service *find(ImportName name) const;
   // Whether any service of the module is registered.

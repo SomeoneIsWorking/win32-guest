@@ -4,10 +4,36 @@
 
 #include <lucent/log.h>
 
+#include <cmath>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
 namespace win32guest::user {
+namespace {
+
+// WHEEL_DELTA: one notch of a wheel.
+constexpr std::int32_t kWheelDelta = 120;
+
+// The raw-input number of an SDL mouse button; empty for buttons Windows has no number for.
+std::optional<std::uint32_t> mouse_button(std::uint8_t button) {
+  switch (button) {
+  case SDL_BUTTON_LEFT:
+    return 0;
+  case SDL_BUTTON_RIGHT:
+    return 1;
+  case SDL_BUTTON_MIDDLE:
+    return 2;
+  case SDL_BUTTON_X1:
+    return 3;
+  case SDL_BUTTON_X2:
+    return 4;
+  default:
+    return std::nullopt;
+  }
+}
+
+} // namespace
 
 void HostWindowDeleter::operator()(SDL_Window *window) const {
   SDL_DestroyWindow(window);
@@ -69,10 +95,10 @@ void HostWindows::retitle(SDL_Window *window, const std::string &title) {
   }
 }
 
-std::vector<HostEvent> HostWindows::take_events() {
-  std::vector<HostEvent> events;
+HostInput HostWindows::take_events() {
+  HostInput input;
   if (!started_) {
-    return events;
+    return input;
   }
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
@@ -80,31 +106,66 @@ std::vector<HostEvent> HostWindows::take_events() {
     const Point value{window.data1, window.data2};
     switch (event.type) {
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-      events.push_back({HostEvent::Kind::CloseRequested, window.windowID, value});
+      input.windows.push_back({HostEvent::Kind::CloseRequested, window.windowID, value});
       break;
     case SDL_EVENT_WINDOW_FOCUS_GAINED:
-      events.push_back({HostEvent::Kind::FocusGained, window.windowID, value});
+      input.windows.push_back({HostEvent::Kind::FocusGained, window.windowID, value});
       break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
-      events.push_back({HostEvent::Kind::FocusLost, window.windowID, value});
+      input.windows.push_back({HostEvent::Kind::FocusLost, window.windowID, value});
       break;
     case SDL_EVENT_WINDOW_MOVED:
-      events.push_back({HostEvent::Kind::Moved, window.windowID, value});
+      input.windows.push_back({HostEvent::Kind::Moved, window.windowID, value});
       break;
     case SDL_EVENT_WINDOW_RESIZED:
-      events.push_back({HostEvent::Kind::Resized, window.windowID, value});
+      input.windows.push_back({HostEvent::Kind::Resized, window.windowID, value});
       break;
     case SDL_EVENT_WINDOW_MINIMIZED:
-      events.push_back({HostEvent::Kind::Minimized, window.windowID, value});
+      input.windows.push_back({HostEvent::Kind::Minimized, window.windowID, value});
       break;
     case SDL_EVENT_WINDOW_RESTORED:
-      events.push_back({HostEvent::Kind::Restored, window.windowID, value});
+      input.windows.push_back({HostEvent::Kind::Restored, window.windowID, value});
+      break;
+    case SDL_EVENT_MOUSE_MOTION:
+      take_motion(event.motion, input);
+      break;
+    case SDL_EVENT_MOUSE_WHEEL:
+      take_wheel(event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y, input);
+      break;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+      if (const std::optional<std::uint32_t> button = mouse_button(event.button.button)) {
+        input.mouse.push_back({.kind = MouseChange::Kind::Button, .button = *button, .pressed = event.button.down});
+      }
       break;
     default:
       break;
     }
   }
-  return events;
+  return input;
+}
+
+void HostWindows::take_motion(const SDL_MouseMotionEvent &motion, HostInput &input) {
+  motion_x_ += motion.xrel;
+  motion_y_ += motion.yrel;
+  const auto whole_x = static_cast<std::int32_t>(std::trunc(motion_x_));
+  const auto whole_y = static_cast<std::int32_t>(std::trunc(motion_y_));
+  if (whole_x == 0 && whole_y == 0) {
+    return;
+  }
+  motion_x_ -= static_cast<float>(whole_x);
+  motion_y_ -= static_cast<float>(whole_y);
+  input.mouse.push_back({.kind = MouseChange::Kind::Motion, .x = whole_x, .y = whole_y});
+}
+
+void HostWindows::take_wheel(float travel, HostInput &input) {
+  wheel_ += travel * static_cast<float>(kWheelDelta);
+  const auto whole = static_cast<std::int32_t>(std::trunc(wheel_));
+  if (whole == 0) {
+    return;
+  }
+  wheel_ -= static_cast<float>(whole);
+  input.mouse.push_back({.kind = MouseChange::Kind::Wheel, .y = whole});
 }
 
 void HostWindows::wait() const {

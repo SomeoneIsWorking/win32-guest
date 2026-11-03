@@ -17,6 +17,14 @@ void Catalog::add(std::span<const Service> services) {
   }
 }
 
+void Catalog::add_slots(std::span<const Service> slots) {
+  for (const Service &slot : slots) {
+    if (slot.handler != nullptr) {
+      add(std::span(&slot, 1));
+    }
+  }
+}
+
 bool Catalog::provides(std::string_view dll) const {
   const std::string prefix = image::module_key(dll) + "!";
   const auto found = services_.lower_bound(prefix);

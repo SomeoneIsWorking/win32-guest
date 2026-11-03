@@ -26,7 +26,11 @@ add_library(win32guest STATIC
   src/win32guest/abi/guest_call.cpp
   src/win32guest/com/apartments.cpp
   src/win32guest/com/guest_vtables.cpp
+  src/win32guest/com/guid.cpp
   src/win32guest/com/host_proxies.cpp
+  src/win32guest/dinput/direct_input_objects.cpp
+  src/win32guest/dinput/mouse_device.cpp
+  src/win32guest/dinput/mouse_format.cpp
   src/win32guest/files/guest_path.cpp
   src/win32guest/files/directory_search.cpp
   src/win32guest/files/host_file.cpp
@@ -65,6 +69,7 @@ add_library(win32guest STATIC
   src/win32guest/process/tls_indices.cpp
   src/win32guest/registry/registry.cpp
   src/win32guest/services/advapi32_registry.cpp
+  src/win32guest/services/dinput8.cpp
   src/win32guest/services/guest_buffers.cpp
   src/win32guest/services/guest_files.cpp
   src/win32guest/services/kernel32_debug.cpp
@@ -114,6 +119,7 @@ add_library(win32guest STATIC
   src/win32guest/user/host_windows.cpp
   src/win32guest/user/icons.cpp
   src/win32guest/user/message_queues.cpp
+  src/win32guest/user/raw_mouse.cpp
   src/win32guest/user/user_handles.cpp
   src/win32guest/user/window.cpp
   src/win32guest/user/window_classes.cpp

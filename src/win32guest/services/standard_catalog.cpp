@@ -1,6 +1,7 @@
 #include "win32guest/services/standard_catalog.hpp"
 
 #include "win32guest/services/advapi32_registry.hpp"
+#include "win32guest/services/dinput8.hpp"
 #include "win32guest/services/kernel32_debug.hpp"
 #include "win32guest/services/kernel32_directories.hpp"
 #include "win32guest/services/kernel32_environment.hpp"
@@ -43,6 +44,7 @@ namespace win32guest::services {
 imports::Catalog standard_catalog() {
   imports::Catalog catalog;
   catalog.add(advapi32_registry());
+  add_dinput8_services(catalog);
   catalog.add(kernel32_debug());
   catalog.add(kernel32_directories());
   catalog.add(kernel32_environment());

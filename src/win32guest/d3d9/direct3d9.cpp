@@ -43,14 +43,6 @@ constexpr std::array kDirect3D9{
     WIN32GUEST_D3D9_PENDING(IDirect3D9, CreateDevice),
 };
 
-void add_slots(imports::Catalog &catalog, std::span<const Service> slots) {
-  for (const Service &slot : slots) {
-    if (slot.handler != nullptr) {
-      catalog.add(std::span(&slot, 1));
-    }
-  }
-}
-
 } // namespace
 
 template <> std::span<const imports::Service> interface_slots<IDirect3D9>() {
@@ -59,7 +51,7 @@ template <> std::span<const imports::Service> interface_slots<IDirect3D9>() {
 
 void add_d3d9_services(imports::Catalog &catalog) {
   catalog.add(kExports);
-  add_slots(catalog, kDirect3D9);
+  catalog.add_slots(kDirect3D9);
 }
 
 } // namespace win32guest::d3d9
