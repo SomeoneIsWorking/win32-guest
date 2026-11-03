@@ -18,6 +18,7 @@
 | Port service state (`HostExtension`) | verified | Borderlands 2's host steam_api.dll answers `SteamAPI_Init` from its own extension |
 | WinHTTP synchronous sessions over the host network (libcurl), BSTRs, power information (processor clocks, battery state) | partial | Borderlands 2 retail boot opens its WinHTTP session and registers its secure-failure callback, reads its processor clocks and AC state, and allocates BSTRs; no request has been sent in a product yet; asynchronous sessions and named proxies are refused |
 | Direct3D 9 over DXVK native (`win32guest::d3d9`): guest COM proxies, IDirect3D9 queries | partial | Borderlands 2 retail creates IDirect3D9 twice through DXVK 3.1.1 on the host GPU, reads the adapter count, identifier, caps, display mode and two format checks, and releases the first; CreateDevice, QueryInterface and GetAdapterMonitor are not written |
-| Sockets, USER32 windows, GDI, audio, input | missing | — |
+| Winsock sockets over host sockets: socket, bind, options, ioctlsocket, send/recv(from), select, inet_addr/ntoa, gethostbyname, gethostname | partial | Borderlands 2 retail creates its UDP socket (`socket(2, 2, 17)`), sets SO_REUSEADDR, makes it non-blocking and resolves its own host name (`gethostbyname("fedora"): 2 address(es)`); no datagram has been sent or received in a product yet; connect, listen and accept are not written |
+| USER32 windows, GDI, audio, input | missing | — |
 
 Current focus: whatever the consuming port's boot reaches next.

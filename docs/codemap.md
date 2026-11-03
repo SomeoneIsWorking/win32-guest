@@ -40,7 +40,11 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `com/apartments` | each thread's COM initialisation count and apartment model | `com::Apartments` |
 | `com/guest_vtables` | guest vtables whose slots are the thunks of a slot table of catalog services, one per table | `com::GuestVtables` |
 | `com/host_proxies` | guest objects standing for host COM objects: one 8-byte proxy per live host object, its cell reused when the host object goes | `com::HostProxies` |
-| `net/winsock` | the Winsock start-up count | `net::Winsock` |
+| `net/winsock` | the Winsock start-up count; the block each thread's inet_ntoa and gethostbyname results live in | `net::Winsock` |
+| `net/host_socket` | a SOCKET over a non-blocking host socket: Winsock's blocking mode and SO_RCVTIMEO/SO_SNDTIMEO, which bound the layer's own waits | `net::HostSocket` |
+| `net/socket_address` | Winsock sockaddr (IPv4, IPv6 at family 23) to and from the host's | `net::host_address`, `net::guest_address` |
+| `net/socket_option` | Winsock socket options to the host's, with the value form each takes; WSOCK32's winsock.h IP option numbers | `net::host_option`, `net::winsock2_option` |
+| `net/winsock_error` | errno to WSAE* | `net::winsock_error` |
 | `net/http_transfer` | one HTTP or HTTPS exchange over the host network through libcurl: WinHTTP's redirect policy, no content decoding, the host's certificate store, failures in WinHTTP's terms | `net::perform` |
 | `net/winhttp_handles` | WinHTTP session, connection and request handles and a request's state: sent, body arriving, answered, read | `net::HttpSession`, `net::HttpRequest` |
 | `text/caseless` | Windows's caseless name order (environment variables, registry names) | `text::CaselessLess` |
@@ -50,7 +54,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `services/guest_buffers` | the Win32 buffer conventions services share: character buffers, text conversions, guest scalars | `services::copy_narrow`, `services::load32` |
 | `services/named_objects` | the Create*/Open* name argument and the rule that a named create opens the live object with ERROR_ALREADY_EXISTS | `services::object_name`, `services::create_object` |
 | `services/guest_files` | a file service's path argument resolved to its mount, the missing-path error, the read-only refusal, file attributes and WIN32_FILE_ATTRIBUTE_DATA | `services::resolve_path`, `services::may_write` |
-| `services/advapi32_*`, `services/kernel32_*`, `services/user32_*`, `services/shell32_*`, `services/ole32_*`, `services/oleaut32_*`, `services/winsock_*`, `services/winhttp_*`, `services/powrprof_*` | host services, one file per DLL concern | each file's `<dll>_<concern>()` |
+| `services/advapi32_*`, `services/kernel32_*`, `services/user32_*`, `services/shell32_*`, `services/ole32_*`, `services/oleaut32_*`, `services/winsock_*` (WSOCK32 and WS2_32 by ordinal, each DLL's own numbering), `services/winhttp_*`, `services/powrprof_*` | host services, one file per DLL concern | each file's `<dll>_<concern>()` |
 | `d3d9/bridge` (target `win32guest::d3d9`, DXVK native) | the guest's Direct3D 9: DXVK objects as guest proxies, `Direct3DCreate9` and each interface's slot table in vtable order | `d3d9::Bridge`, `d3d9::add_d3d9_services` |
 | `d3d9/method_marshal` | one guest stdcall COM call onto the DXVK method: scalars, pointer-free structures copied in and out, interfaces to and from their proxies; the only header that sees DXVK's Windows types | `d3d9::Forward`, `d3d9::Argument` |
 | `d3d9/direct3d9` | IDirect3D9: adapter, mode, format and caps queries | `interface_slots<IDirect3D9>` |

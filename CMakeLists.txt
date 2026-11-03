@@ -49,7 +49,11 @@ add_library(win32guest STATIC
   src/win32guest/memory/address_space.cpp
   src/win32guest/memory/guest_heaps.cpp
   src/win32guest/memory/section.cpp
+  src/win32guest/net/host_socket.cpp
   src/win32guest/net/http_transfer.cpp
+  src/win32guest/net/socket_address.cpp
+  src/win32guest/net/socket_option.cpp
+  src/win32guest/net/winsock_error.cpp
   src/win32guest/process/environment.cpp
   src/win32guest/process/guest_code.cpp
   src/win32guest/process/guest_lock.cpp
@@ -93,6 +97,7 @@ add_library(win32guest STATIC
   src/win32guest/services/user32_input.cpp
   src/win32guest/services/winmm_time.cpp
   src/win32guest/services/winhttp_client.cpp
+  src/win32guest/services/winsock_sockets.cpp
   src/win32guest/services/winsock_startup.cpp
   src/win32guest/text/caseless.cpp
   src/win32guest/text/code_page.cpp

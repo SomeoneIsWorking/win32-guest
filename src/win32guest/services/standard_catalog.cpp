@@ -29,6 +29,7 @@
 #include "win32guest/services/user32_input.hpp"
 #include "win32guest/services/winhttp_client.hpp"
 #include "win32guest/services/winmm_time.hpp"
+#include "win32guest/services/winsock_sockets.hpp"
 #include "win32guest/services/winsock_startup.hpp"
 
 namespace win32guest::services {
@@ -65,6 +66,7 @@ imports::Catalog standard_catalog() {
   catalog.add(winmm_time());
   catalog.add(winhttp_client());
   catalog.add(winsock_startup());
+  catalog.add(winsock_sockets());
   return catalog;
 }
 

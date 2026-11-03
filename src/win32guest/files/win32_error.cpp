@@ -5,7 +5,6 @@
 #include <cerrno>
 
 namespace win32guest::files {
-namespace {} // namespace
 
 std::uint32_t win32_error(int host_errno) {
   switch (host_errno) {

@@ -14,8 +14,6 @@ namespace {
 
 constexpr std::uint16_t kHighestVersion = 0x0202; // 2.2: the low byte is the major version
 constexpr std::uint16_t kLowestVersion = 0x0101;
-constexpr std::uint32_t kWsaVerNotSupported = 10092;
-constexpr std::uint32_t kWsaNotInitialised = 10093;
 // WSADATA on x86: two versions, szDescription[257], szSystemStatus[129], two counts, a pointer.
 constexpr std::uint32_t kWsaDataBytes = 400;
 constexpr std::uint32_t kWsaDataDescription = 4;
