@@ -116,6 +116,7 @@ add_library(win32guest STATIC
   src/win32guest/services/user32_messages.cpp
   src/win32guest/services/user32_cursor.cpp
   src/win32guest/services/user32_monitors.cpp
+  src/win32guest/services/user32_rects.cpp
   src/win32guest/services/gdi32_fonts.cpp
   src/win32guest/services/gdi32_objects.cpp
   src/win32guest/services/gdi32_text.cpp

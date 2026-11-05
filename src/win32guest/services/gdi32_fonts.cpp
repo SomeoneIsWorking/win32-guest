@@ -28,6 +28,7 @@ constexpr std::uint8_t kPitchVector = 0x02;
 constexpr std::uint8_t kPitchTrueType = 0x04;
 constexpr std::int32_t kDigitizedAspect = 96;
 constexpr std::int32_t kRegularWeight = 400;
+constexpr std::size_t kGlyphSetHeaderBytes = 16;
 
 template <typename T> void put(std::vector<std::uint8_t> &bytes, T value) {
   const auto *const raw = reinterpret_cast<const std::uint8_t *>(&value);
@@ -166,6 +167,84 @@ void get_text_metrics_a(abi::GuestCall &call, Process &process) {
   store_bytes(call, bytes);
 }
 
+// Glyph `i` of a request naming a first glyph and count, or an array of 16-bit glyphs instead.
+std::uint32_t requested_glyph(abi::GuestCall &call, std::uint32_t i) {
+  if (call.arg(3) == 0) {
+    return call.arg(1) + i;
+  }
+  std::array<std::uint8_t, 2> unit{};
+  if (!call.memory().read(call.arg(3) + i * 2, unit)) {
+    throw std::runtime_error("a glyph array is unmapped");
+  }
+  return unit.at(0) | (std::uint32_t{unit.at(1)} << 8);
+}
+
+// (dc, first glyph, count, glyphs or null, ABC array)
+void get_char_abc_widths_i(abi::GuestCall &call, Process &process) {
+  const std::shared_ptr<gdi::Font> selected = selected_font(call, process);
+  if (selected == nullptr) {
+    call.ret(0);
+    return;
+  }
+  std::vector<std::uint8_t> bytes;
+  for (std::uint32_t i = 0; i < call.arg(2); ++i) {
+    const gdi::GlyphSpacing spacing = process.fonts().spacing(selected->logical(), requested_glyph(call, i));
+    put(bytes, spacing.before);
+    put(bytes, spacing.ink);
+    put(bytes, spacing.after);
+  }
+  if (!call.memory().write(call.arg(4), bytes)) {
+    throw std::runtime_error("an ABC array is unmapped");
+  }
+  call.ret(1);
+}
+
+// (dc, first glyph, count, glyphs or null, width array)
+void get_char_width_i(abi::GuestCall &call, Process &process) {
+  const std::shared_ptr<gdi::Font> selected = selected_font(call, process);
+  if (selected == nullptr) {
+    call.ret(0);
+    return;
+  }
+  std::vector<std::uint8_t> bytes;
+  for (std::uint32_t i = 0; i < call.arg(2); ++i) {
+    put(bytes, process.fonts().advance(selected->logical(), requested_glyph(call, i)));
+  }
+  if (!call.memory().write(call.arg(4), bytes)) {
+    throw std::runtime_error("a width array is unmapped");
+  }
+  call.ret(1);
+}
+
+// (dc, GLYPHSET or null): the structure's size either way.
+void get_font_unicode_ranges(abi::GuestCall &call, Process &process) {
+  const std::shared_ptr<gdi::Font> selected = selected_font(call, process);
+  if (selected == nullptr) {
+    call.ret(0);
+    return;
+  }
+  const std::vector<gdi::UnicodeRange> ranges = process.fonts().unicode_ranges(selected->logical());
+  std::uint32_t glyphs = 0;
+  std::vector<std::uint8_t> entries;
+  for (const gdi::UnicodeRange &range : ranges) {
+    glyphs += range.count;
+    put(entries, range.first);
+    put(entries, range.count);
+  }
+  const auto size = static_cast<std::uint32_t>(kGlyphSetHeaderBytes + entries.size());
+  if (call.arg(1) != 0) {
+    std::vector<std::uint8_t> bytes;
+    for (const std::uint32_t value : {size, std::uint32_t{0}, glyphs, static_cast<std::uint32_t>(ranges.size())}) {
+      put(bytes, value);
+    }
+    bytes.insert(bytes.end(), entries.begin(), entries.end());
+    if (!call.memory().write(call.arg(1), bytes)) {
+      throw std::runtime_error("a GLYPHSET is unmapped");
+    }
+  }
+  call.ret(size);
+}
+
 // (dc): no shaping flags.
 void get_font_language_info(abi::GuestCall &call, Process & /*process*/) {
   call.ret(0);
@@ -178,6 +257,9 @@ constexpr std::array kServices{
     imports::Service{{"gdi32.dll", "GetTextMetricsW"}, get_text_metrics_w, 2},
     imports::Service{{"gdi32.dll", "GetTextMetricsA"}, get_text_metrics_a, 2},
     imports::Service{{"gdi32.dll", "GetFontLanguageInfo"}, get_font_language_info, 1},
+    imports::Service{{"gdi32.dll", "GetCharABCWidthsI"}, get_char_abc_widths_i, 5},
+    imports::Service{{"gdi32.dll", "GetCharWidthI"}, get_char_width_i, 5},
+    imports::Service{{"gdi32.dll", "GetFontUnicodeRanges"}, get_font_unicode_ranges, 2},
 };
 
 } // namespace

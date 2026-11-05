@@ -17,7 +17,9 @@ namespace {
 constexpr std::int32_t kDefaultEmPixels = 12;
 constexpr std::int32_t kBoldWeight = 700;
 constexpr FT_Pos kHalfPixel = 32; // 26.6 fixed point
+constexpr FT_Pos kPixelFraction = 63;
 constexpr int kPixelShift = 6;
+constexpr FT_ULong kLastBmpCode = 0xffff;
 
 std::string lowered(std::string text) {
   std::ranges::transform(text, text.begin(), [](unsigned char c) {
@@ -196,6 +198,31 @@ std::int32_t FontLibrary::advance(const LogFont &font, std::uint32_t glyph) {
     throw std::runtime_error(std::format("FreeType cannot load glyph {}", glyph));
   }
   return static_cast<std::int32_t>((face->glyph->advance.x + kHalfPixel) >> kPixelShift);
+}
+
+GlyphSpacing FontLibrary::spacing(const LogFont &font, std::uint32_t glyph) {
+  const std::int32_t pen = advance(font, glyph);
+  const FT_Glyph_Metrics &outline = sized(font).face.get()->glyph->metrics;
+  const FT_Pos left = outline.horiBearingX & ~kPixelFraction;
+  const FT_Pos right = (outline.horiBearingX + outline.width + kPixelFraction) & ~kPixelFraction;
+  const auto before = static_cast<std::int32_t>(left >> kPixelShift);
+  const auto ink = static_cast<std::int32_t>((right - left) >> kPixelShift);
+  return {.before = before, .ink = static_cast<std::uint32_t>(ink), .after = pen - before - ink};
+}
+
+std::vector<UnicodeRange> FontLibrary::unicode_ranges(const LogFont &font) {
+  const FT_Face face = sized(font).face.get();
+  std::vector<UnicodeRange> ranges;
+  FT_UInt glyph = 0;
+  for (FT_ULong code = FT_Get_First_Char(face, &glyph); glyph != 0 && code <= kLastBmpCode;
+       code = FT_Get_Next_Char(face, code, &glyph)) {
+    if (!ranges.empty() && ranges.back().first + FT_ULong{ranges.back().count} == code) {
+      ++ranges.back().count;
+    } else {
+      ranges.push_back({.first = static_cast<std::uint16_t>(code), .count = 1});
+    }
+  }
+  return ranges;
 }
 
 RenderedGlyph FontLibrary::render(const LogFont &font, std::uint32_t glyph) {

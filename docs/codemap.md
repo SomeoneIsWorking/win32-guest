@@ -34,7 +34,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `kernel/power_supply` | the host's system power source: AC, system battery (device batteries excluded), capacity and rate | `kernel::host_power_supply` |
 | `kernel/handle_table`, `kernel/object_namespace` | guest handles to kernel objects; named objects | `kernel::HandleTable`, `kernel::ObjectNamespace` |
 | `gdi/objects` | the GDI handle namespace, logical fonts, DIB sections with guest-memory pixels, device contexts and stock objects | `gdi::GdiHandles`, `gdi::DeviceContext`, `gdi::Bitmap`, `gdi::Font` |
-| `gdi/font_library` | fonts a guest can name (AddFontResourceEx files, then the host's through fontconfig), metrics under GDI's height rule, glyphs and advances by FreeType | `gdi::FontLibrary` |
+| `gdi/font_library` | fonts a guest can name (AddFontResourceEx files, then the host's through fontconfig), metrics under GDI's height rule, ABC spacing, covered Unicode ranges, glyphs and advances by FreeType | `gdi::FontLibrary` |
 | `gdi/text_drawing` | a run of glyphs drawn into a 32-bit DIB section, with the DC's alignment and background | `gdi::draw_text` |
 | `files/path_map` | guest drive mounts to host paths, case-insensitively, and back; each mount read-only unless the port marks it writable; GetFullPathName's rule | `files::PathMap`, `files::full_path` |
 | `files/host_file` | an open file or directory handle over a host file: create dispositions, reads, writes, seeks, truncation and growth, status and file times, the descriptor duplicated for a file mapping | `files::HostFile` |

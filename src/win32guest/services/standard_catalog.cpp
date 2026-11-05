@@ -44,6 +44,7 @@
 #include "win32guest/services/user32_input.hpp"
 #include "win32guest/services/user32_messages.hpp"
 #include "win32guest/services/user32_monitors.hpp"
+#include "win32guest/services/user32_rects.hpp"
 #include "win32guest/services/user32_resources.hpp"
 #include "win32guest/services/user32_windows.hpp"
 #include "win32guest/services/winhttp_client.hpp"
@@ -97,6 +98,7 @@ imports::Catalog standard_catalog() {
   catalog.add(user32_messages());
   catalog.add(user32_cursor());
   catalog.add(user32_monitors());
+  catalog.add(user32_rects());
   catalog.add(gdi32_fonts());
   catalog.add(gdi32_objects());
   catalog.add(gdi32_text());

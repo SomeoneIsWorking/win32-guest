@@ -34,6 +34,19 @@ struct RenderedGlyph {
   std::vector<std::uint8_t> coverage; // rows of `width` bytes
 };
 
+// ABC spacing of one glyph, in pixels: the gap before its ink, the ink, the gap after.
+struct GlyphSpacing {
+  std::int32_t before;
+  std::uint32_t ink;
+  std::int32_t after;
+};
+
+// A run of consecutive UTF-16 code units the font has glyphs for.
+struct UnicodeRange {
+  std::uint16_t first;
+  std::uint16_t count;
+};
+
 // The fonts a guest can name: the files AddFontResourceEx registered, then the host's through
 // fontconfig. Metrics come from the font file by FreeType under GDI's height rule.
 class FontLibrary {
@@ -53,6 +66,9 @@ public:
   [[nodiscard]] std::uint32_t glyph_index(const LogFont &font, char32_t code_point);
   // How far a glyph moves the pen, in pixels.
   [[nodiscard]] std::int32_t advance(const LogFont &font, std::uint32_t glyph);
+  [[nodiscard]] GlyphSpacing spacing(const LogFont &font, std::uint32_t glyph);
+  // The basic multilingual plane's covered code points, ascending.
+  [[nodiscard]] std::vector<UnicodeRange> unicode_ranges(const LogFont &font);
   [[nodiscard]] RenderedGlyph render(const LogFont &font, std::uint32_t glyph);
 
 private:
