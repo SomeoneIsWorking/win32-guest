@@ -2,6 +2,9 @@
 
 #include "win32guest/services/advapi32_registry.hpp"
 #include "win32guest/services/dinput8.hpp"
+#include "win32guest/services/gdi32_fonts.hpp"
+#include "win32guest/services/gdi32_objects.hpp"
+#include "win32guest/services/gdi32_text.hpp"
 #include "win32guest/services/kernel32_debug.hpp"
 #include "win32guest/services/kernel32_directories.hpp"
 #include "win32guest/services/kernel32_environment.hpp"
@@ -78,6 +81,9 @@ imports::Catalog standard_catalog() {
   catalog.add(user32_input());
   catalog.add(user32_messages());
   catalog.add(user32_monitors());
+  catalog.add(gdi32_fonts());
+  catalog.add(gdi32_objects());
+  catalog.add(gdi32_text());
   catalog.add(user32_resources());
   catalog.add(user32_windows());
   catalog.add(winmm_time());

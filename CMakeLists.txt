@@ -107,6 +107,12 @@ add_library(win32guest STATIC
   src/win32guest/services/user32_input.cpp
   src/win32guest/services/user32_messages.cpp
   src/win32guest/services/user32_monitors.cpp
+  src/win32guest/services/gdi32_fonts.cpp
+  src/win32guest/services/gdi32_objects.cpp
+  src/win32guest/services/gdi32_text.cpp
+  src/win32guest/gdi/font_library.cpp
+  src/win32guest/gdi/objects.cpp
+  src/win32guest/gdi/text_drawing.cpp
   src/win32guest/services/user32_resources.cpp
   src/win32guest/services/user32_windows.cpp
   src/win32guest/services/window_messages.cpp
@@ -143,9 +149,18 @@ if(NOT SDL3_FOUND)
   message(FATAL_ERROR "SDL3 3.2 or newer with headers is required: sudo dnf install SDL3-devel (Fedora), "
                       "sudo apt install libsdl3-dev (Debian/Ubuntu), brew install sdl3 (macOS)")
 endif()
+# GDI's fonts: FreeType reads them, fontconfig finds the host's.
+find_package(Freetype QUIET)
+find_package(Fontconfig QUIET)
+if(NOT Freetype_FOUND OR NOT Fontconfig_FOUND)
+  message(FATAL_ERROR "FreeType and fontconfig with headers are required: "
+                      "sudo dnf install freetype-devel fontconfig-devel (Fedora), "
+                      "sudo apt install libfreetype-dev libfontconfig-dev (Debian/Ubuntu), "
+                      "brew install freetype fontconfig (macOS)")
+endif()
 add_library(win32guest::win32guest ALIAS win32guest)
 target_include_directories(win32guest PUBLIC src)
-target_link_libraries(win32guest PUBLIC x86port_runtime lucent::lucent PRIVATE CURL::libcurl SDL3::SDL3-shared)
+target_link_libraries(win32guest PUBLIC x86port_runtime lucent::lucent PRIVATE CURL::libcurl SDL3::SDL3-shared Freetype::Freetype Fontconfig::Fontconfig)
 target_compile_options(win32guest PRIVATE -Wall -Wextra -Werror)
 
 # Direct3D 9 over DXVK native, for a consumer that turns it on and puts DXVK's prefix on CMAKE_PREFIX_PATH.

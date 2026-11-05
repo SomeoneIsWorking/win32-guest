@@ -4,9 +4,9 @@
 #include "win32guest/memory/address_space.hpp"
 
 #include <cstdint>
+#include <deque>
 #include <string>
 #include <unordered_map>
-#include <vector>
 
 namespace win32guest::imports {
 
@@ -53,7 +53,8 @@ private:
 
   const Catalog &catalog_;
   std::uint32_t base_ = 0;
-  std::vector<Thunk> thunks_; // thunks_[i] lives at base_ + (i + kReserved) * kStride
+  // thunks_[i] lives at base_ + (i + kReserved) * kStride; a service binding more keeps at()'s pointer valid.
+  std::deque<Thunk> thunks_;
   std::unordered_map<std::string, std::uint32_t> by_key_;
 };
 

@@ -3,6 +3,8 @@
 #include "win32guest/com/apartments.hpp"
 #include "win32guest/dinput/direct_input_objects.hpp"
 #include "win32guest/files/path_map.hpp"
+#include "win32guest/gdi/font_library.hpp"
+#include "win32guest/gdi/objects.hpp"
 #include "win32guest/image/image_file.hpp"
 #include "win32guest/imports/catalog.hpp"
 #include "win32guest/imports/thunk_table.hpp"
@@ -163,6 +165,12 @@ public:
   [[nodiscard]] user::RawMouse &raw_mouse() {
     return raw_mouse_;
   }
+  [[nodiscard]] gdi::GdiHandles &gdi_handles() {
+    return gdi_handles_;
+  }
+  [[nodiscard]] gdi::FontLibrary &fonts() {
+    return fonts_;
+  }
   [[nodiscard]] user::HostWindows &host_windows() {
     return host_windows_;
   }
@@ -287,6 +295,8 @@ private:
   kernel::HandleTable handles_;
   kernel::ObjectNamespace names_;
   Environment environment_;
+  gdi::GdiHandles gdi_handles_;
+  gdi::FontLibrary fonts_;
   user::Desktop desktop_;
   user::HostWindows host_windows_;
   user::UserHandles user_handles_;

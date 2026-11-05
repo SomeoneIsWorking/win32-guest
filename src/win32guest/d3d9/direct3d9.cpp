@@ -3,6 +3,7 @@
 #include <lucent/log.h>
 
 #include <array>
+#include <string>
 
 namespace win32guest::d3d9 {
 namespace {
@@ -19,8 +20,31 @@ void direct3d_create9(GuestCall &call, Process &process) {
   call.ret(process.extension<Bridge>().guest(process, direct3d, interface_slots<IDirect3D9>()));
 }
 
+// (options)
+void perf_set_options(GuestCall &call, Process & /*process*/) {
+  D3DPERF_SetOptions(call.arg(0));
+  call.ret(0);
+}
+
+// (color, name): DXVK's WCHAR is the host wchar_t.
+void perf_begin_event(GuestCall &call, Process & /*process*/) {
+  std::wstring name;
+  if (call.arg(1) != 0) {
+    const std::u16string units = call.wide_string_arg(1);
+    name.assign(units.begin(), units.end());
+  }
+  call.ret(static_cast<std::uint32_t>(D3DPERF_BeginEvent(call.arg(0), name.c_str())));
+}
+
+void perf_end_event(GuestCall &call, Process & /*process*/) {
+  call.ret(static_cast<std::uint32_t>(D3DPERF_EndEvent()));
+}
+
 constexpr std::array kExports{
     Service{{"d3d9.dll", "Direct3DCreate9"}, direct3d_create9, 1},
+    Service{{"d3d9.dll", "D3DPERF_SetOptions"}, perf_set_options, 1},
+    Service{{"d3d9.dll", "D3DPERF_BeginEvent"}, perf_begin_event, 2},
+    Service{{"d3d9.dll", "D3DPERF_EndEvent"}, perf_end_event, 0},
 };
 
 constexpr std::array kDirect3D9{

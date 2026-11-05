@@ -4,6 +4,7 @@
 
 #include <map>
 #include <stdexcept>
+#include <vector>
 
 namespace win32guest::imports {
 namespace {
