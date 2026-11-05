@@ -6,6 +6,7 @@
 #include <array>
 #include <format>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace win32guest::process {
@@ -53,6 +54,24 @@ std::vector<std::uint32_t> Threads::tebs() const {
 }
 
 std::shared_ptr<kernel::Thread> Threads::create(const Start &start) {
+  const auto object = launch(
+      [start](GuestThread &thread) {
+        const std::array args{start.parameter};
+        return thread.call(start.routine, args);
+      },
+      start.stack_bytes,
+      start.suspended);
+  lucent::info("threads", "thread {:#x} created at {:#010x}", object->id(), start.routine);
+  return object;
+}
+
+std::shared_ptr<kernel::Thread> Threads::create_worker(Routine routine) {
+  const auto object = launch(std::move(routine), GuestThread::kDefaultStackBytes, false);
+  lucent::info("threads", "thread {:#x} created as a pool worker", object->id());
+  return object;
+}
+
+std::shared_ptr<kernel::Thread> Threads::launch(Routine routine, std::uint32_t stack_bytes, bool suspended) {
   if (process_.exit_requested()) {
     throw std::runtime_error("CreateThread while the process exits");
   }
@@ -63,18 +82,17 @@ std::shared_ptr<kernel::Thread> Threads::create(const Start &start) {
       std::make_unique<GuestThread>(process_,
                                     GuestThread::Shape{
                                         .id = id,
-                                        .stack_bytes = std::max(start.stack_bytes, GuestThread::kDefaultStackBytes),
+                                        .stack_bytes = std::max(stack_bytes, GuestThread::kDefaultStackBytes),
                                     });
-  record.object = std::make_shared<kernel::Thread>(id, start.suspended);
+  record.object = std::make_shared<kernel::Thread>(id, suspended);
   ++live_;
-  lucent::info("threads", "thread {:#x} created at {:#010x}", id, start.routine);
-  record.host = std::jthread([this, &record, start] {
-    body(record, start);
+  record.host = std::jthread([this, &record, routine = std::move(routine)] {
+    body(record, routine);
   });
   return record.object;
 }
 
-void Threads::body(Record &record, Start start) {
+void Threads::body(Record &record, const Routine &routine) {
   const std::lock_guard running(process_.guest_lock());
   GuestThread &thread = *record.thread;
   std::uint32_t code = 0;
@@ -84,8 +102,7 @@ void Threads::body(Record &record, Start start) {
       process_.notify_thread(thread, kDllThreadAttach);
     }
     if (!process_.exit_requested() && !thread.exiting()) {
-      const std::array args{start.parameter};
-      code = thread.call(start.routine, args);
+      code = routine(thread);
     }
     code = thread.take_exit().value_or(code);
     if (!process_.exit_requested()) {

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <utility>
 
 namespace win32guest::user {
 
@@ -21,7 +22,8 @@ public:
   // The one monitor's HMONITOR, apart from the USER handles windows and icons take.
   static constexpr std::uint32_t kMonitor = 0x00010001;
 
-  Desktop(std::int32_t width, std::int32_t height) : width_(width), height_(height), cursor_{width / 2, height / 2} {}
+  Desktop(std::int32_t width, std::int32_t height)
+      : width_(width), height_(height), cursor_{width / 2, height / 2}, clip_{0, 0, width, height} {}
 
   [[nodiscard]] std::int32_t width() const {
     return width_;
@@ -43,15 +45,44 @@ public:
   void set_access_keys(AccessKeys keys, const AccessSettings &settings) {
     access_keys_.at(static_cast<std::size_t>(keys)) = settings;
   }
-  // Clamped to the screen, as SetCursorPos is.
+  // Clamped to the clip rectangle, as SetCursorPos is.
   void move_cursor(Point to) {
-    cursor_ = {std::clamp(to.x, 0, width_ - 1), std::clamp(to.y, 0, height_ - 1)};
+    cursor_ = {std::clamp(to.x, clip_.left, clip_.right - 1), std::clamp(to.y, clip_.top, clip_.bottom - 1)};
+  }
+  [[nodiscard]] Rect cursor_clip() const {
+    return clip_;
+  }
+  // ClipCursor: the part of `rect` on the screen; the cursor moves into it.
+  void clip_cursor(Rect rect) {
+    const Rect limit = screen();
+    const std::int32_t left = std::clamp(rect.left, limit.left, limit.right - 1);
+    const std::int32_t top = std::clamp(rect.top, limit.top, limit.bottom - 1);
+    clip_ = {left, top, std::clamp(rect.right, left + 1, limit.right), std::clamp(rect.bottom, top + 1, limit.bottom)};
+    move_cursor(cursor_);
+  }
+  // ShowCursor's display count after the change; the cursor shows at 0 and above.
+  std::int32_t show_cursor(bool show) {
+    show_count_ += show ? 1 : -1;
+    return show_count_;
+  }
+  [[nodiscard]] bool cursor_shown() const {
+    return show_count_ >= 0;
+  }
+  [[nodiscard]] std::uint32_t cursor_shape() const {
+    return cursor_shape_;
+  }
+  // SetCursor: the shape replaced.
+  std::uint32_t set_cursor_shape(std::uint32_t shape) {
+    return std::exchange(cursor_shape_, shape);
   }
 
 private:
   std::int32_t width_;
   std::int32_t height_;
   Point cursor_;
+  Rect clip_;
+  std::int32_t show_count_ = 0;
+  std::uint32_t cursor_shape_ = 0;
   std::array<AccessSettings, 3> access_keys_{};
 };
 

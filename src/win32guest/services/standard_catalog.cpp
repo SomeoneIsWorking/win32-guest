@@ -1,5 +1,7 @@
 #include "win32guest/services/standard_catalog.hpp"
 
+#include "win32guest/services/advapi32_random.hpp"
+#include "win32guest/services/advapi32_tracing.hpp"
 #include "win32guest/services/advapi32_registry.hpp"
 #include "win32guest/services/dinput8.hpp"
 #include "win32guest/services/gdi32_fonts.hpp"
@@ -18,10 +20,12 @@
 #include "win32guest/services/kernel32_locks.hpp"
 #include "win32guest/services/kernel32_paths.hpp"
 #include "win32guest/services/kernel32_process.hpp"
+#include "win32guest/services/kernel32_processors.hpp"
 #include "win32guest/services/kernel32_resources.hpp"
 #include "win32guest/services/kernel32_sync.hpp"
 #include "win32guest/services/kernel32_sync_objects.hpp"
 #include "win32guest/services/kernel32_text.hpp"
+#include "win32guest/services/kernel32_thread_pool.hpp"
 #include "win32guest/services/kernel32_threads.hpp"
 #include "win32guest/services/kernel32_time.hpp"
 #include "win32guest/services/kernel32_virtual_memory.hpp"
@@ -31,6 +35,7 @@
 #include "win32guest/services/shell32_command_line.hpp"
 #include "win32guest/services/shell32_folders.hpp"
 #include "win32guest/services/user32_classes.hpp"
+#include "win32guest/services/user32_cursor.hpp"
 #include "win32guest/services/user32_devices.hpp"
 #include "win32guest/services/user32_hooks.hpp"
 #include "win32guest/services/user32_input.hpp"
@@ -48,6 +53,8 @@ namespace win32guest::services {
 
 imports::Catalog standard_catalog() {
   imports::Catalog catalog;
+  catalog.add(advapi32_random());
+  catalog.add(advapi32_tracing());
   catalog.add(advapi32_registry());
   add_dinput8_services(catalog);
   catalog.add(kernel32_debug());
@@ -63,10 +70,12 @@ imports::Catalog standard_catalog() {
   catalog.add(kernel32_locks());
   catalog.add(kernel32_paths());
   catalog.add(kernel32_process());
+  catalog.add(kernel32_processors());
   catalog.add(kernel32_resources());
   catalog.add(kernel32_sync());
   catalog.add(kernel32_sync_objects());
   catalog.add(kernel32_text());
+  catalog.add(kernel32_thread_pool());
   catalog.add(kernel32_threads());
   catalog.add(kernel32_time());
   catalog.add(kernel32_virtual_memory());
@@ -80,6 +89,7 @@ imports::Catalog standard_catalog() {
   catalog.add(user32_hooks());
   catalog.add(user32_input());
   catalog.add(user32_messages());
+  catalog.add(user32_cursor());
   catalog.add(user32_monitors());
   catalog.add(gdi32_fonts());
   catalog.add(gdi32_objects());

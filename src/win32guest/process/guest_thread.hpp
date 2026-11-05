@@ -16,6 +16,10 @@
 
 namespace win32guest::process {
 
+// The return addresses up the EBP chain from `frame`, for a report; frame-pointer-less code ends it
+// early.
+std::string frame_chain(const memory::AddressSpace &memory, std::uint32_t frame);
+
 class Process;
 
 // One guest thread: its CPU, stack and thread environment block (at FS). Guest code runs only

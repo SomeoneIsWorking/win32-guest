@@ -24,5 +24,6 @@ void get_pixel_shader_constant_b(abi::GuestCall &call, process::Process &process
 void clear(abi::GuestCall &call, process::Process &process);
 void draw_primitive_up(abi::GuestCall &call, process::Process &process);
 void draw_indexed_primitive_up(abi::GuestCall &call, process::Process &process);
+void query_get_data(abi::GuestCall &call, process::Process &process);
 
 } // namespace win32guest::d3d9

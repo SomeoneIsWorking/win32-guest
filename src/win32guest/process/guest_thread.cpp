@@ -7,7 +7,9 @@
 
 #include <array>
 #include <format>
+#include <optional>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace win32guest::process {
@@ -15,6 +17,7 @@ namespace {
 
 // Block entries a thread runs before it offers the guest lock to the others.
 constexpr std::uint64_t kStepsPerRun = 1u << 16;
+constexpr int kStopFrames = 12;
 // User-mode FS selector of a 32-bit Windows thread.
 constexpr std::uint16_t kTebSelector = 0x3b;
 // NT_TIB fields the guest CRT reads at start-up.
@@ -31,6 +34,20 @@ constexpr std::uint16_t kThreadX87Control = 0x027f;
 constexpr std::uint32_t kThreadMxcsr = 0x1f80;
 
 } // namespace
+
+std::string frame_chain(const memory::AddressSpace &memory, std::uint32_t frame) {
+  std::string chain;
+  for (int depth = 0; depth < kStopFrames; ++depth) {
+    const std::optional<std::uint32_t> caller = memory.read32(frame);
+    const std::optional<std::uint32_t> return_address = memory.read32(frame + 4);
+    if (!caller || !return_address || *caller <= frame) {
+      break;
+    }
+    chain += std::format(" {:#010x}", *return_address);
+    frame = *caller;
+  }
+  return chain;
+}
 
 GuestThread::GuestThread(Process &process, Shape shape) : process_(process), thunks_(process.thunks()), id_(shape.id) {
   const std::uint32_t thread_id = shape.id;
@@ -148,8 +165,11 @@ std::uint32_t GuestThread::call(std::uint32_t address, std::span<const std::uint
       continue;
     }
     if (status != kX86pRunIntercept) {
-      throw std::runtime_error(
-          std::format("guest stopped at {:#010x}: {} {}", cpu_.eip, x86p_jit_run_status_name(status), reason));
+      throw std::runtime_error(std::format("guest stopped at {:#010x}: {} {}; frames{}",
+                                           cpu_.eip,
+                                           x86p_jit_run_status_name(status),
+                                           reason,
+                                           frame_chain(process_.memory(), cpu_.reg[kX86pEbp])));
     }
     if (!stop_reason_.empty()) {
       throw std::runtime_error(std::exchange(stop_reason_, {}));

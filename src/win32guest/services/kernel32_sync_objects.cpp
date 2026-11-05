@@ -241,6 +241,37 @@ void wait_for_single_object(abi::GuestCall &call, process::Process &process) {
   wait_for(call, process, handles, false, call.arg(1));
 }
 
+// Sets the event, releases the mutex or counts up the semaphore of argument 0; false for anything else or a mutex
+// the thread does not own.
+bool signal_object(abi::GuestCall &call, process::Process &process) {
+  const auto object = process.handles().object(call.arg(0));
+  const std::uint32_t thread = call.thread_id();
+  return process.dispatcher().change([&](const kernel::Held &held) {
+    if (auto *const event = dynamic_cast<kernel::Event *>(object.get())) {
+      event->set(held);
+      return true;
+    }
+    if (auto *const mutex = dynamic_cast<kernel::Mutex *>(object.get())) {
+      return mutex->release(held, thread);
+    }
+    if (auto *const semaphore = dynamic_cast<kernel::Semaphore *>(object.get())) {
+      return semaphore->release(held, 1).has_value();
+    }
+    return false;
+  });
+}
+
+// (object to signal, object to wait on, milliseconds, alertable)
+void signal_object_and_wait(abi::GuestCall &call, process::Process &process) {
+  if (!signal_object(call, process)) {
+    call.set_last_error(kErrorInvalidHandle);
+    call.ret(kWaitFailed);
+    return;
+  }
+  const std::array handles{call.arg(1)};
+  wait_for(call, process, handles, false, call.arg(2));
+}
+
 void wait_for_multiple(abi::GuestCall &call, process::Process &process) {
   const std::uint32_t count = call.arg(0);
   if (count == 0 || count > kMaximumWaitObjects) {
@@ -274,6 +305,7 @@ constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "CreateSemaphoreW"}, create_semaphore_w, 4},
     imports::Service{{"kernel32.dll", "CreateSemaphoreExW"}, create_semaphore_ex_w, 6},
     imports::Service{{"kernel32.dll", "ReleaseSemaphore"}, release_semaphore, 3},
+    imports::Service{{"kernel32.dll", "SignalObjectAndWait"}, signal_object_and_wait, 4},
     imports::Service{{"kernel32.dll", "WaitForSingleObject"}, wait_for_single_object, 2},
     imports::Service{{"kernel32.dll", "WaitForSingleObjectEx"}, wait_for_single_object, 3},
     imports::Service{{"kernel32.dll", "WaitForMultipleObjects"}, wait_for_multiple, 4},

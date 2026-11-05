@@ -132,6 +132,41 @@ void set_thread_affinity_mask(abi::GuestCall &call, process::Process &process) {
   call.ret(valid ? all : 0);
 }
 
+// GROUP_AFFINITY's Mask and Group; its three reserved words stay zero.
+void store_group_affinity(const memory::AddressSpace &memory, std::uint32_t address, std::uint32_t mask) {
+  store32(memory, address, mask);
+  store64(memory, address + 4, 0);
+}
+
+// (thread, GROUP_AFFINITY, previous or null)
+void set_thread_group_affinity(abi::GuestCall &call, process::Process &process) {
+  const memory::AddressSpace &memory = call.memory();
+  const std::uint32_t all = kernel::guest_processors().mask;
+  const std::uint32_t wanted = call.arg(1);
+  const bool valid = thread_of(call, process, call.arg(0)) != nullptr && (load32(memory, wanted) & all) != 0 &&
+                     (load32(memory, wanted + 4) & 0xffff) == 0;
+  if (!valid) {
+    call.set_last_error(kErrorInvalidParameter);
+    call.ret(0);
+    return;
+  }
+  if (call.arg(2) != 0) {
+    store_group_affinity(memory, call.arg(2), all);
+  }
+  call.ret(1);
+}
+
+// (thread, GROUP_AFFINITY)
+void get_thread_group_affinity(abi::GuestCall &call, process::Process &process) {
+  if (thread_of(call, process, call.arg(0)) == nullptr) {
+    call.set_last_error(kErrorInvalidHandle);
+    call.ret(0);
+    return;
+  }
+  store_group_affinity(call.memory(), call.arg(1), kernel::guest_processors().mask);
+  call.ret(1);
+}
+
 void set_thread_ideal_processor(abi::GuestCall &call, process::Process &process) {
   const bool valid = thread_of(call, process, call.arg(0)) != nullptr && call.arg(1) < kernel::guest_processors().count;
   if (!valid) {
@@ -154,6 +189,8 @@ constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "SetThreadPriority"}, set_thread_priority, 2},
     imports::Service{{"kernel32.dll", "GetThreadPriority"}, get_thread_priority, 1},
     imports::Service{{"kernel32.dll", "SetThreadAffinityMask"}, set_thread_affinity_mask, 2},
+    imports::Service{{"kernel32.dll", "SetThreadGroupAffinity"}, set_thread_group_affinity, 3},
+    imports::Service{{"kernel32.dll", "GetThreadGroupAffinity"}, get_thread_group_affinity, 2},
     imports::Service{{"kernel32.dll", "SetThreadIdealProcessor"}, set_thread_ideal_processor, 2},
     imports::Service{{"kernel32.dll", "SwitchToThread"}, switch_to_thread, 0},
 };

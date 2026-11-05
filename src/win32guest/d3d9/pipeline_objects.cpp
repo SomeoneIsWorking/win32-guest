@@ -1,3 +1,4 @@
+#include "win32guest/d3d9/device_data.hpp"
 #include "win32guest/d3d9/method_marshal.hpp"
 
 #include <array>
@@ -49,7 +50,7 @@ constexpr std::array kQuery9{
     WIN32GUEST_D3D9_SLOT(IDirect3DQuery9, GetType),
     WIN32GUEST_D3D9_SLOT(IDirect3DQuery9, GetDataSize),
     WIN32GUEST_D3D9_SLOT(IDirect3DQuery9, Issue),
-    WIN32GUEST_D3D9_PENDING(IDirect3DQuery9, GetData),
+    Service{{"d3d9.dll", "IDirect3DQuery9::GetData"}, &query_get_data, 4},
 };
 
 } // namespace

@@ -23,18 +23,6 @@ constexpr std::uint32_t kSmCxVirtualScreen = 78;
 constexpr std::uint32_t kSmCyVirtualScreen = 79;
 constexpr std::uint32_t kSmRemoteSession = 0x1000;
 
-void get_cursor_pos(abi::GuestCall &call, process::Process &process) {
-  const user::Point cursor = process.desktop().cursor();
-  store32(call.memory(), call.arg(0), static_cast<std::uint32_t>(cursor.x));
-  store32(call.memory(), call.arg(0) + 4, static_cast<std::uint32_t>(cursor.y));
-  call.ret(1);
-}
-
-void set_cursor_pos(abi::GuestCall &call, process::Process &process) {
-  process.desktop().move_cursor({static_cast<std::int32_t>(call.arg(0)), static_cast<std::int32_t>(call.arg(1))});
-  call.ret(1);
-}
-
 // GetKeyState and GetAsyncKeyState's SHORT: the high bit while down, bit 0 while toggled.
 std::uint32_t key_state(const user::KeyStates &keys, std::uint32_t virtual_key, bool toggle) {
   if (virtual_key > 0xff) {
@@ -150,8 +138,6 @@ void system_parameters_info(abi::GuestCall &call, process::Process &process) {
 }
 
 constexpr std::array kServices{
-    imports::Service{{"user32.dll", "GetCursorPos"}, get_cursor_pos, 1},
-    imports::Service{{"user32.dll", "SetCursorPos"}, set_cursor_pos, 2},
     imports::Service{{"user32.dll", "GetKeyState"}, get_key_state, 1},
     imports::Service{{"user32.dll", "GetAsyncKeyState"}, get_async_key_state, 1},
     imports::Service{{"user32.dll", "GetSystemMetrics"}, get_system_metrics, 1},

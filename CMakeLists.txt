@@ -68,6 +68,8 @@ add_library(win32guest STATIC
   src/win32guest/process/threads.cpp
   src/win32guest/process/tls_indices.cpp
   src/win32guest/registry/registry.cpp
+  src/win32guest/services/advapi32_random.cpp
+  src/win32guest/services/advapi32_tracing.cpp
   src/win32guest/services/advapi32_registry.cpp
   src/win32guest/services/dinput8.cpp
   src/win32guest/services/guest_buffers.cpp
@@ -86,10 +88,12 @@ add_library(win32guest STATIC
   src/win32guest/services/kernel32_locks.cpp
   src/win32guest/services/kernel32_paths.cpp
   src/win32guest/services/kernel32_process.cpp
+  src/win32guest/services/kernel32_processors.cpp
   src/win32guest/services/kernel32_resources.cpp
   src/win32guest/services/kernel32_sync.cpp
   src/win32guest/services/kernel32_sync_objects.cpp
   src/win32guest/services/kernel32_text.cpp
+  src/win32guest/services/kernel32_thread_pool.cpp
   src/win32guest/services/kernel32_threads.cpp
   src/win32guest/services/kernel32_time.cpp
   src/win32guest/services/kernel32_virtual_memory.cpp
@@ -106,6 +110,7 @@ add_library(win32guest STATIC
   src/win32guest/services/user32_hooks.cpp
   src/win32guest/services/user32_input.cpp
   src/win32guest/services/user32_messages.cpp
+  src/win32guest/services/user32_cursor.cpp
   src/win32guest/services/user32_monitors.cpp
   src/win32guest/services/gdi32_fonts.cpp
   src/win32guest/services/gdi32_objects.cpp

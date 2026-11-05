@@ -4,6 +4,7 @@
 #include "win32guest/process/guest_thread.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <thread>
@@ -44,6 +45,10 @@ public:
   };
   // CreateThread: the new thread's object; it starts at once unless `suspended`.
   std::shared_ptr<kernel::Thread> create(const Start &start);
+  // What a thread does between its attach and detach; returns its exit code.
+  using Routine = std::function<std::uint32_t(GuestThread &)>;
+  // A thread the thread pool owns, running host code that calls into the guest.
+  std::shared_ptr<kernel::Thread> create_worker(Routine routine);
 
   // The TEBs of the running threads.
   [[nodiscard]] std::vector<std::uint32_t> tebs() const;
@@ -63,7 +68,8 @@ private:
     std::jthread host;
   };
 
-  void body(Record &record, Start start);
+  std::shared_ptr<kernel::Thread> launch(Routine routine, std::uint32_t stack_bytes, bool suspended);
+  void body(Record &record, const Routine &routine);
 
   Process &process_;
   std::map<std::uint32_t, Record> records_;

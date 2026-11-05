@@ -19,7 +19,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `process/guest_lock` | the one lock a guest thread holds to run guest code or a host service, taken in arrival order; released around blocking waits | `process::GuestLock` |
 | `process/guest_code` | the process's one JIT engine, shared by every thread, the running thread being the run's user; the optional block-entry profile and its report | `process::GuestCode` |
 | `process/guest_thread` | one guest thread: CPU (Windows FPU start state), stack, TEB, its ExitThread request; nested host-to-guest calls, with structures a service passes on the guest stack (`StackBlock`), yielding the guest lock when a run budget is spent | `process::GuestThread::call` |
-| `process/threads` | the guest threads: the main thread, CreateThread's host threads with thread attach and detach, suspension, the join at process exit | `process::Threads` |
+| `process/threads` | the guest threads: the main thread, CreateThread's host threads and thread pool workers with thread attach and detach, suspension, the join at process exit | `process::Threads` |
 | `process/structured_exceptions` | x86 SEH over the FS:[0] chain: RaiseException dispatch with its state on the guest stack, handler returns, RtlUnwind | `process::StructuredExceptions` |
 | `process/host_extension` | the port's own service state, handed over in `ProcessOptions::extensions` and found by type | `process::HostExtension`, `Process::extension` |
 | `process/process` | one process: composition of every owner, the PEB, the command line, DllMain process and thread attach, the entry point, a thread's blocking wait, exit and the first thread failure | `process::Process` |

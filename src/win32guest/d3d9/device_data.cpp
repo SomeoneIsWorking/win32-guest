@@ -252,4 +252,18 @@ void draw_indexed_primitive_up(abi::GuestCall &call, process::Process &process) 
       type, min_vertex, vertex_span, primitives, indices.data(), index_format, vertices.data(), stride)));
 }
 
+// (this, data, size, flags): a null buffer asks only whether the result is ready.
+void query_get_data(abi::GuestCall &call, process::Process &process) {
+  Context context{call, process, process.extension<Bridge>()};
+  auto *const query = static_cast<IDirect3DQuery9 *>(context.bridge.host(call.arg(0)));
+  const std::uint32_t address = call.arg(1);
+  std::vector<std::uint8_t> data(address == 0 ? 0 : call.arg(2));
+  const HRESULT result =
+      query->GetData(address == 0 ? nullptr : data.data(), static_cast<DWORD>(data.size()), call.arg(3));
+  if (result == D3D_OK) {
+    write_array(call.memory(), address, data);
+  }
+  call.ret(static_cast<std::uint32_t>(result));
+}
+
 } // namespace win32guest::d3d9
