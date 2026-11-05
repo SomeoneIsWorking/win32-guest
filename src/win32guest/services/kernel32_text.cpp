@@ -13,7 +13,6 @@ namespace win32guest::services {
 namespace {
 
 constexpr std::uint32_t kAllCharacters = 0xffffffff; // a length of -1: up to and including the NUL
-constexpr std::uint32_t kEnglishUs = 0x0409;
 constexpr std::uint32_t kCtType1 = 1;
 constexpr std::uint32_t kLcmapLowercase = 0x100;
 constexpr std::uint32_t kLcmapUppercase = 0x200;
@@ -259,10 +258,6 @@ void compare_string_w(abi::GuestCall &call, process::Process & /*process*/) {
   call.ret(order < 0 ? kCstrLessThan : order == 0 ? kCstrEqual : kCstrGreaterThan);
 }
 
-void default_locale(abi::GuestCall &call, process::Process & /*process*/) {
-  call.ret(kEnglishUs);
-}
-
 void is_dbcs_lead_byte(abi::GuestCall &call, process::Process & /*process*/) {
   call.ret(0);
 }
@@ -308,11 +303,6 @@ constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "GetStringTypeW"}, get_string_type_w, 4},
     imports::Service{{"kernel32.dll", "LCMapStringW"}, lc_map_string_w, 6},
     imports::Service{{"kernel32.dll", "CompareStringW"}, compare_string_w, 6},
-    imports::Service{{"kernel32.dll", "GetUserDefaultLCID"}, default_locale, 0},
-    imports::Service{{"kernel32.dll", "GetSystemDefaultLCID"}, default_locale, 0},
-    imports::Service{{"kernel32.dll", "GetUserDefaultLangID"}, default_locale, 0},
-    imports::Service{{"kernel32.dll", "GetSystemDefaultLangID"}, default_locale, 0},
-    imports::Service{{"kernel32.dll", "GetThreadLocale"}, default_locale, 0},
     imports::Service{{"kernel32.dll", "IsDBCSLeadByte"}, is_dbcs_lead_byte, 1},
     imports::Service{{"kernel32.dll", "lstrlenA"}, lstrlen_a, 1},
     imports::Service{{"kernel32.dll", "lstrlenW"}, lstrlen_w, 1},

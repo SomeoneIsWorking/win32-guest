@@ -2,6 +2,7 @@
 
 #include "win32guest/services/advapi32_random.hpp"
 #include "win32guest/services/advapi32_tracing.hpp"
+#include "win32guest/services/crypt32_stores.hpp"
 #include "win32guest/services/advapi32_registry.hpp"
 #include "win32guest/services/dinput8.hpp"
 #include "win32guest/services/gdi32_fonts.hpp"
@@ -17,6 +18,7 @@
 #include "win32guest/services/kernel32_find_files.hpp"
 #include "win32guest/services/kernel32_handles.hpp"
 #include "win32guest/services/kernel32_heap.hpp"
+#include "win32guest/services/kernel32_locale.hpp"
 #include "win32guest/services/kernel32_locks.hpp"
 #include "win32guest/services/kernel32_paths.hpp"
 #include "win32guest/services/kernel32_process.hpp"
@@ -28,6 +30,7 @@
 #include "win32guest/services/kernel32_thread_pool.hpp"
 #include "win32guest/services/kernel32_threads.hpp"
 #include "win32guest/services/kernel32_time.hpp"
+#include "win32guest/services/kernel32_version.hpp"
 #include "win32guest/services/kernel32_virtual_memory.hpp"
 #include "win32guest/services/ole32_runtime.hpp"
 #include "win32guest/services/oleaut32_strings.hpp"
@@ -55,6 +58,7 @@ imports::Catalog standard_catalog() {
   imports::Catalog catalog;
   catalog.add(advapi32_random());
   catalog.add(advapi32_tracing());
+  catalog.add(crypt32_stores());
   catalog.add(advapi32_registry());
   add_dinput8_services(catalog);
   catalog.add(kernel32_debug());
@@ -67,6 +71,7 @@ imports::Catalog standard_catalog() {
   catalog.add(kernel32_find_files());
   catalog.add(kernel32_handles());
   catalog.add(kernel32_heap());
+  catalog.add(kernel32_locale());
   catalog.add(kernel32_locks());
   catalog.add(kernel32_paths());
   catalog.add(kernel32_process());
@@ -78,6 +83,7 @@ imports::Catalog standard_catalog() {
   catalog.add(kernel32_thread_pool());
   catalog.add(kernel32_threads());
   catalog.add(kernel32_time());
+  catalog.add(kernel32_version());
   catalog.add(kernel32_virtual_memory());
   catalog.add(ole32_runtime());
   catalog.add(oleaut32_strings());

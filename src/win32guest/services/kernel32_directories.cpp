@@ -8,11 +8,15 @@
 #include <lucent/log.h>
 
 #include <array>
+#include <cctype>
 #include <filesystem>
 #include <system_error>
 
 namespace win32guest::services {
 namespace {
+
+constexpr std::uint32_t kDriveNoRootDir = 1;
+constexpr std::uint32_t kDriveFixed = 3;
 
 void fail(abi::GuestCall &call, std::uint32_t error) {
   call.set_last_error(error);
@@ -81,11 +85,37 @@ void remove_directory_w(abi::GuestCall &call, process::Process &process) {
   remove_directory(call, process, true);
 }
 
+// (root or null): every mount is a fixed disk, and a null root is the current directory's.
+void get_drive_type(abi::GuestCall &call, process::Process &process, bool wide_strings) {
+  if (call.arg(0) == 0) {
+    call.ret(kDriveFixed);
+    return;
+  }
+  const ResolvedPath path = resolve_path(call, process, 0, wide_strings);
+  const int letter = std::toupper(static_cast<unsigned char>(path.guest.front())) - 'A';
+  call.ret((process.paths().drives() >> letter & 1U) != 0 ? kDriveFixed : kDriveNoRootDir);
+}
+
+void get_drive_type_a(abi::GuestCall &call, process::Process &process) {
+  get_drive_type(call, process, false);
+}
+
+void get_drive_type_w(abi::GuestCall &call, process::Process &process) {
+  get_drive_type(call, process, true);
+}
+
+void get_logical_drives(abi::GuestCall &call, process::Process &process) {
+  call.ret(process.paths().drives());
+}
+
 constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "CreateDirectoryA"}, create_directory_a, 2},
     imports::Service{{"kernel32.dll", "CreateDirectoryW"}, create_directory_w, 2},
     imports::Service{{"kernel32.dll", "RemoveDirectoryA"}, remove_directory_a, 1},
     imports::Service{{"kernel32.dll", "RemoveDirectoryW"}, remove_directory_w, 1},
+    imports::Service{{"kernel32.dll", "GetDriveTypeA"}, get_drive_type_a, 1},
+    imports::Service{{"kernel32.dll", "GetDriveTypeW"}, get_drive_type_w, 1},
+    imports::Service{{"kernel32.dll", "GetLogicalDrives"}, get_logical_drives, 0},
 };
 
 } // namespace

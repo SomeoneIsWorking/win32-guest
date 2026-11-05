@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -31,6 +32,8 @@ public:
   // when no mount holds it. A missing final component is kept as written, so files can be created.
   [[nodiscard]] std::optional<HostPath> host_path(std::string_view guest) const;
   [[nodiscard]] std::optional<std::string> guest_path(const std::filesystem::path &host) const;
+  // The drive letters a mount sits on, as GetLogicalDrives: bit 0 is A.
+  [[nodiscard]] std::uint32_t drives() const;
 
 private:
   std::vector<Mount> mounts_;

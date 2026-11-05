@@ -29,6 +29,8 @@ public:
 
   // The value the service returns in EAX; the thread returns to the caller after the service.
   void ret(std::uint32_t eax);
+  // A 64-bit value, in EDX:EAX.
+  void ret64(std::uint64_t value);
   // The service set EIP and ESP itself, so the thread continues there instead of returning.
   void transfer() {
     transferred_ = true;

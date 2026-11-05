@@ -12,6 +12,8 @@
 | Registered waits, thread pool timers and waits, each on a pool worker guest thread (`Threads::create_worker`) | partial | Borderlands 2's bifrost Concurrency Runtime registers its wait, timer and thread pool wait; thread pool work and timer queues missing |
 | ETW provider registration (no session ever enables a provider), RtlGenRandom | partial | Borderlands 2's bifrost registers its Concurrency Runtime provider and seeds `rand_s` |
 | Cursor clip, position, visibility and shape (`services/user32_cursor`) | partial | Borderlands 2 reads and sets its clip rectangle; the host cursor does not follow yet |
+| System certificate stores: ROOT holds the host's CA bundle as `CERT_CONTEXT`s (`security/trust_roots`, `services/crypt32_stores`) | partial | Borderlands 2's bifrost reads 118 roots from the host bundle; `pCertInfo` is null, CertOpenStore and chains missing |
+| en-US locale (`services/kernel32_locale`), version checks (`services/kernel32_version`), drive queries from the mount table | partial | Borderlands 2's bifrost CRT start-up reads its date order and checks its Windows version; other locales are refused |
 | Time, environment, paths, code pages, version, modules | partial | what the Borderlands 2 boot has reached |
 | Virtual memory (Virtual*, memory status, system info), static TLS with callbacks | partial | Borderlands 2 retail boot past its CRT start-up; a module with TLS loaded after start is refused |
 | Directory creation and removal, WINMM timers, CommandLineToArgvW | partial | Borderlands 2 retail boot reaches CreateThread |

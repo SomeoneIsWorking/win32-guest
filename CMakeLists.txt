@@ -70,6 +70,8 @@ add_library(win32guest STATIC
   src/win32guest/registry/registry.cpp
   src/win32guest/services/advapi32_random.cpp
   src/win32guest/services/advapi32_tracing.cpp
+  src/win32guest/services/crypt32_stores.cpp
+  src/win32guest/security/trust_roots.cpp
   src/win32guest/services/advapi32_registry.cpp
   src/win32guest/services/dinput8.cpp
   src/win32guest/services/guest_buffers.cpp
@@ -85,6 +87,7 @@ add_library(win32guest STATIC
   src/win32guest/services/kernel32_find_files.cpp
   src/win32guest/services/kernel32_handles.cpp
   src/win32guest/services/kernel32_heap.cpp
+  src/win32guest/services/kernel32_locale.cpp
   src/win32guest/services/kernel32_locks.cpp
   src/win32guest/services/kernel32_paths.cpp
   src/win32guest/services/kernel32_process.cpp
@@ -96,6 +99,7 @@ add_library(win32guest STATIC
   src/win32guest/services/kernel32_thread_pool.cpp
   src/win32guest/services/kernel32_threads.cpp
   src/win32guest/services/kernel32_time.cpp
+  src/win32guest/services/kernel32_version.cpp
   src/win32guest/services/kernel32_virtual_memory.cpp
   src/win32guest/services/ole32_runtime.cpp
   src/win32guest/services/named_objects.cpp

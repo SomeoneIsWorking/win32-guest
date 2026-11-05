@@ -68,4 +68,9 @@ void GuestCall::ret(std::uint32_t eax) {
   cpu_.reg[kX86pEax] = eax;
 }
 
+void GuestCall::ret64(std::uint64_t value) {
+  cpu_.reg[kX86pEax] = static_cast<std::uint32_t>(value);
+  cpu_.reg[kX86pEdx] = static_cast<std::uint32_t>(value >> 32);
+}
+
 } // namespace win32guest::abi

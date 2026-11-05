@@ -19,14 +19,6 @@
 namespace win32guest::services {
 namespace {
 
-// Windows 7 SP1, as the PEB says.
-constexpr std::uint32_t kMajor = 6;
-constexpr std::uint32_t kMinor = 1;
-constexpr std::uint32_t kBuild = 7601;
-constexpr std::uint32_t kPlatformWin32Nt = 2;
-constexpr std::string_view kServicePack = "Service Pack 1";
-constexpr std::uint32_t kVersionInfoExA = 156;
-constexpr std::uint32_t kVersionInfoExW = 284;
 constexpr std::uint32_t kStartupInfoBytes = 68;
 
 void get_current_process_id(abi::GuestCall &call, process::Process & /*process*/) {
@@ -130,40 +122,6 @@ void set_unhandled_exception_filter(abi::GuestCall &call, process::Process &proc
 // (mode): the system shows no error dialogs here whatever the mode; the flags are kept for the guest.
 void set_error_mode(abi::GuestCall &call, process::Process &process) {
   call.ret(process.exchange_error_mode(call.arg(0)));
-}
-
-void get_version(abi::GuestCall &call, process::Process & /*process*/) {
-  call.ret((kBuild << 16) | (kMinor << 8) | kMajor);
-}
-
-void fill_version(abi::GuestCall &call, bool wide_strings) {
-  const std::uint32_t info = call.arg(0);
-  const std::uint32_t size = load32(call.memory(), info);
-  const std::array<std::uint32_t, 4> numbers{kMajor, kMinor, kBuild, kPlatformWin32Nt};
-  for (std::size_t i = 0; i < numbers.size(); ++i) {
-    store32(call.memory(), info + 4 + static_cast<std::uint32_t>(i) * 4, numbers[i]);
-  }
-  const std::uint32_t csd = info + 20;
-  const std::uint32_t after_csd = wide_strings ? csd + 256 : csd + 128;
-  if (wide_strings) {
-    copy_wide(call.memory(), {csd, 128}, wide(kServicePack));
-  } else {
-    copy_narrow(call.memory(), {csd, 128}, kServicePack);
-  }
-  if (size >= (wide_strings ? kVersionInfoExW : kVersionInfoExA)) {
-    // wServicePackMajor 1, wServicePackMinor 0; wSuiteMask 0x100 (single user), wProductType 1 (workstation).
-    store32(call.memory(), after_csd, 1);
-    store32(call.memory(), after_csd + 4, 0x00010100);
-  }
-  call.ret(1);
-}
-
-void get_version_ex_a(abi::GuestCall &call, process::Process & /*process*/) {
-  fill_version(call, false);
-}
-
-void get_version_ex_w(abi::GuestCall &call, process::Process & /*process*/) {
-  fill_version(call, true);
 }
 
 void get_startup_info(abi::GuestCall &call, process::Process & /*process*/) {
@@ -310,9 +268,6 @@ constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "OpenProcess"}, open_process, 3},
     imports::Service{{"kernel32.dll", "SetUnhandledExceptionFilter"}, set_unhandled_exception_filter, 1},
     imports::Service{{"kernel32.dll", "SetErrorMode"}, set_error_mode, 1},
-    imports::Service{{"kernel32.dll", "GetVersion"}, get_version, 0},
-    imports::Service{{"kernel32.dll", "GetVersionExA"}, get_version_ex_a, 1},
-    imports::Service{{"kernel32.dll", "GetVersionExW"}, get_version_ex_w, 1},
     imports::Service{{"kernel32.dll", "GetStartupInfoA"}, get_startup_info, 1},
     imports::Service{{"kernel32.dll", "GetStartupInfoW"}, get_startup_info, 1},
     imports::Service{{"kernel32.dll", "GetModuleHandleA"}, get_module_handle_a, 1},

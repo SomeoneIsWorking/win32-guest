@@ -2,6 +2,7 @@
 
 #include <lucent/text.h>
 
+#include <cctype>
 #include <system_error>
 
 namespace win32guest::files {
@@ -72,6 +73,14 @@ std::optional<HostPath> PathMap::host_path(std::string_view guest) const {
     return HostPath{stack.back(), mount.writable};
   }
   return std::nullopt;
+}
+
+std::uint32_t PathMap::drives() const {
+  std::uint32_t found = 0;
+  for (const Mount &mount : mounts_) {
+    found |= 1U << (std::toupper(static_cast<unsigned char>(mount.guest_root.front())) - 'A');
+  }
+  return found;
 }
 
 std::optional<std::string> PathMap::guest_path(const std::filesystem::path &host) const {
