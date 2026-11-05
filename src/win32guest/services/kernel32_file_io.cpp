@@ -336,16 +336,6 @@ void set_end_of_file(abi::GuestCall &call, process::Process &process) {
   call.ret(file != nullptr && error == 0 ? 1 : 0);
 }
 
-std::optional<files::HostFile::Stat> path_status(abi::GuestCall &call, const ResolvedPath &path) {
-  files::HostFile::Stat stat{};
-  const int error = path.host ? files::HostFile::stat(path.host->path, stat) : ENOENT;
-  if (error != 0) {
-    call.set_last_error(error == ENOENT ? missing_error(path) : files::win32_error(error));
-    return std::nullopt;
-  }
-  return stat;
-}
-
 void get_file_attributes(abi::GuestCall &call, process::Process &process, bool wide_strings) {
   const auto stat = path_status(call, resolve_path(call, process, 0, wide_strings));
   call.ret(stat ? file_attributes(*stat) : kInvalidFileAttributes);
@@ -385,6 +375,44 @@ void get_file_attributes_ex_a(abi::GuestCall &call, process::Process &process) {
 
 void get_file_attributes_ex_w(abi::GuestCall &call, process::Process &process) {
   get_file_attributes_ex(call, process, true);
+}
+
+// Of the attributes only read-only has a host meaning, the owner's write permission.
+void set_file_attributes(abi::GuestCall &call, process::Process &process, bool wide_strings) {
+  const ResolvedPath path = resolve_path(call, process, 0, wide_strings);
+  const auto stat = path_status(call, path);
+  if (!stat || !path.host) {
+    call.ret(0);
+    return;
+  }
+  const bool read_only = (call.arg(1) & kAttributeReadonly) != 0;
+  if (read_only == !stat->writable) {
+    call.ret(1);
+    return;
+  }
+  if (!may_write(call, path, "SetFileAttributes")) {
+    call.ret(0);
+    return;
+  }
+  std::error_code error;
+  std::filesystem::permissions(path.host->path,
+                               std::filesystem::perms::owner_write,
+                               read_only ? std::filesystem::perm_options::remove : std::filesystem::perm_options::add,
+                               error);
+  if (error) {
+    call.set_last_error(files::win32_error(error.value()));
+    call.ret(0);
+    return;
+  }
+  call.ret(1);
+}
+
+void set_file_attributes_a(abi::GuestCall &call, process::Process &process) {
+  set_file_attributes(call, process, false);
+}
+
+void set_file_attributes_w(abi::GuestCall &call, process::Process &process) {
+  set_file_attributes(call, process, true);
 }
 
 void delete_file(abi::GuestCall &call, process::Process &process, bool wide_strings) {
@@ -436,6 +464,8 @@ constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "GetFileAttributesW"}, get_file_attributes_w, 1},
     imports::Service{{"kernel32.dll", "GetFileAttributesExA"}, get_file_attributes_ex_a, 3},
     imports::Service{{"kernel32.dll", "GetFileAttributesExW"}, get_file_attributes_ex_w, 3},
+    imports::Service{{"kernel32.dll", "SetFileAttributesA"}, set_file_attributes_a, 2},
+    imports::Service{{"kernel32.dll", "SetFileAttributesW"}, set_file_attributes_w, 2},
     imports::Service{{"kernel32.dll", "DeleteFileA"}, delete_file_a, 1},
     imports::Service{{"kernel32.dll", "DeleteFileW"}, delete_file_w, 1},
 };

@@ -158,6 +158,9 @@ void deliver_host_events(process::Process &process, std::uint32_t thread) {
     change.time = time;
     process.raw_mouse().publish(change);
   }
+  for (const user::PadChange &change : input.pads) {
+    process.gamepads().apply(change);
+  }
 }
 
 void activate(process::Process &process, std::uint32_t thread, std::uint32_t handle) {

@@ -83,6 +83,7 @@ add_library(win32guest STATIC
   src/win32guest/services/kernel32_exceptions.cpp
   src/win32guest/services/kernel32_file.cpp
   src/win32guest/services/kernel32_file_io.cpp
+  src/win32guest/services/kernel32_file_moves.cpp
   src/win32guest/services/kernel32_file_mapping.cpp
   src/win32guest/services/kernel32_find_files.cpp
   src/win32guest/services/kernel32_handles.cpp
@@ -120,6 +121,10 @@ add_library(win32guest STATIC
   src/win32guest/services/gdi32_fonts.cpp
   src/win32guest/services/gdi32_objects.cpp
   src/win32guest/services/gdi32_text.cpp
+  src/win32guest/services/gdiplus_runtime.cpp
+  src/win32guest/services/host_identity.cpp
+  src/win32guest/services/imm32_contexts.cpp
+  src/win32guest/services/xinput.cpp
   src/win32guest/gdi/font_library.cpp
   src/win32guest/gdi/objects.cpp
   src/win32guest/gdi/text_drawing.cpp
@@ -138,6 +143,7 @@ add_library(win32guest STATIC
   src/win32guest/user/host_windows.cpp
   src/win32guest/user/icons.cpp
   src/win32guest/user/host_keys.cpp
+  src/win32guest/user/gamepads.cpp
   src/win32guest/user/keyboard_hooks.cpp
   src/win32guest/user/keyboard_state.cpp
   src/win32guest/user/message_queues.cpp

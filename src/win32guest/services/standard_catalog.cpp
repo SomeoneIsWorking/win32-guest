@@ -8,12 +8,16 @@
 #include "win32guest/services/gdi32_fonts.hpp"
 #include "win32guest/services/gdi32_objects.hpp"
 #include "win32guest/services/gdi32_text.hpp"
+#include "win32guest/services/gdiplus_runtime.hpp"
+#include "win32guest/services/host_identity.hpp"
+#include "win32guest/services/imm32_contexts.hpp"
 #include "win32guest/services/kernel32_debug.hpp"
 #include "win32guest/services/kernel32_directories.hpp"
 #include "win32guest/services/kernel32_environment.hpp"
 #include "win32guest/services/kernel32_exceptions.hpp"
 #include "win32guest/services/kernel32_file.hpp"
 #include "win32guest/services/kernel32_file_io.hpp"
+#include "win32guest/services/kernel32_file_moves.hpp"
 #include "win32guest/services/kernel32_file_mapping.hpp"
 #include "win32guest/services/kernel32_find_files.hpp"
 #include "win32guest/services/kernel32_handles.hpp"
@@ -45,6 +49,7 @@
 #include "win32guest/services/user32_messages.hpp"
 #include "win32guest/services/user32_monitors.hpp"
 #include "win32guest/services/user32_rects.hpp"
+#include "win32guest/services/xinput.hpp"
 #include "win32guest/services/user32_resources.hpp"
 #include "win32guest/services/user32_windows.hpp"
 #include "win32guest/services/winhttp_client.hpp"
@@ -69,6 +74,7 @@ imports::Catalog standard_catalog() {
   catalog.add(kernel32_file());
   catalog.add(kernel32_file_mapping());
   catalog.add(kernel32_file_io());
+  catalog.add(kernel32_file_moves());
   catalog.add(kernel32_find_files());
   catalog.add(kernel32_handles());
   catalog.add(kernel32_heap());
@@ -102,6 +108,10 @@ imports::Catalog standard_catalog() {
   catalog.add(gdi32_fonts());
   catalog.add(gdi32_objects());
   catalog.add(gdi32_text());
+  catalog.add(gdiplus_runtime());
+  catalog.add(host_identity());
+  catalog.add(imm32_contexts());
+  catalog.add(xinput());
   catalog.add(user32_resources());
   catalog.add(user32_windows());
   catalog.add(winmm_time());

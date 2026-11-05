@@ -174,6 +174,9 @@ public:
   [[nodiscard]] user::HostWindows &host_windows() {
     return host_windows_;
   }
+  [[nodiscard]] user::Gamepads &gamepads() {
+    return gamepads_;
+  }
   [[nodiscard]] net::Winsock &winsock() {
     return winsock_;
   }
@@ -299,6 +302,7 @@ private:
   gdi::FontLibrary fonts_;
   user::Desktop desktop_;
   user::HostWindows host_windows_;
+  user::Gamepads gamepads_;
   user::UserHandles user_handles_;
   user::Windows windows_{user_handles_};
   user::Icons icons_;

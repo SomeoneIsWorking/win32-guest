@@ -13,7 +13,6 @@
 namespace win32guest::services {
 namespace {
 
-constexpr std::uint32_t kAttributeReadonly = 0x01;
 constexpr std::uint32_t kAttributeDirectory = 0x10;
 constexpr std::uint32_t kAttributeArchive = 0x20;
 
@@ -42,6 +41,16 @@ bool may_write(abi::GuestCall &call, const ResolvedPath &path, std::string_view 
   lucent::warn("files", "{} refused on read-only {}", operation, path.guest);
   call.set_last_error(kErrorAccessDenied);
   return false;
+}
+
+std::optional<files::HostFile::Stat> path_status(abi::GuestCall &call, const ResolvedPath &path) {
+  files::HostFile::Stat stat{};
+  const int error = path.host ? files::HostFile::stat(path.host->path, stat) : ENOENT;
+  if (error != 0) {
+    call.set_last_error(error == ENOENT ? missing_error(path) : files::win32_error(error));
+    return std::nullopt;
+  }
+  return stat;
 }
 
 std::uint32_t file_attributes(const files::HostFile::Stat &stat) {

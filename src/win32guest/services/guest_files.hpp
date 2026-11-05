@@ -12,6 +12,8 @@
 
 namespace win32guest::services {
 
+inline constexpr std::uint32_t kAttributeReadonly = 0x01;
+
 // A file service's path argument, made absolute against the current directory, and the host path
 // it names; `host` is empty when no mount holds it.
 struct ResolvedPath {
@@ -27,6 +29,9 @@ resolve_path(abi::GuestCall &call, process::Process &process, unsigned index, bo
 
 // Whether a change to `path` is allowed; when not, logs it and sets ERROR_ACCESS_DENIED.
 [[nodiscard]] bool may_write(abi::GuestCall &call, const ResolvedPath &path, std::string_view operation);
+
+// The host status of `path`; empty with the error set when it cannot be read.
+[[nodiscard]] std::optional<files::HostFile::Stat> path_status(abi::GuestCall &call, const ResolvedPath &path);
 
 // The FILE_ATTRIBUTE_* word of a host status.
 [[nodiscard]] std::uint32_t file_attributes(const files::HostFile::Stat &stat);

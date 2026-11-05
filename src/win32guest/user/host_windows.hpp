@@ -1,5 +1,6 @@
 #pragma once
 
+#include "win32guest/user/gamepads.hpp"
 #include "win32guest/user/geometry.hpp"
 #include "win32guest/user/host_keys.hpp"
 #include "win32guest/user/raw_mouse.hpp"
@@ -28,11 +29,12 @@ struct HostEvent {
 };
 
 // What the host reported since the last take: window events, key changes in order, then the
-// mouse's changes. The mouse changes' times are left for the receiver to stamp.
+// mouse's and the gamepads' changes. The mouse changes' times are left for the receiver to stamp.
 struct HostInput {
   std::vector<HostEvent> windows;
   std::vector<KeyChange> keys;
   std::vector<MouseChange> mouse;
+  std::vector<PadChange> pads;
 };
 
 // The host's window system, SDL3 video, started with the first window and used only from the

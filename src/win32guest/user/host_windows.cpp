@@ -35,13 +35,15 @@ std::optional<std::uint32_t> mouse_button(std::uint8_t button) {
 
 } // namespace
 
+constexpr SDL_InitFlags kSubsystems = SDL_INIT_VIDEO | SDL_INIT_GAMEPAD;
+
 void HostWindowDeleter::operator()(SDL_Window *window) const {
   SDL_DestroyWindow(window);
 }
 
 HostWindows::~HostWindows() {
   if (started_) {
-    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    SDL_QuitSubSystem(kSubsystems);
   }
 }
 
@@ -49,7 +51,9 @@ void HostWindows::start() {
   if (started_) {
     return;
   }
-  if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+  // XInput answers whether or not a window has focus.
+  SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+  if (!SDL_InitSubSystem(kSubsystems)) {
     throw std::runtime_error(std::string("start the host window system: ") + SDL_GetError());
   }
   wake_event_ = SDL_RegisterEvents(1);
@@ -131,6 +135,25 @@ HostInput HostWindows::take_events() {
       if (const std::optional<WindowsKey> key = windows_key(event.key.scancode)) {
         input.keys.push_back({.key = *key, .pressed = event.key.down, .repeat = event.key.repeat});
       }
+      break;
+    case SDL_EVENT_GAMEPAD_ADDED:
+      input.pads.push_back({.kind = PadChange::Kind::Added, .device = event.gdevice.which, .control = 0, .value = 0});
+      break;
+    case SDL_EVENT_GAMEPAD_REMOVED:
+      input.pads.push_back({.kind = PadChange::Kind::Removed, .device = event.gdevice.which, .control = 0, .value = 0});
+      break;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
+      input.pads.push_back({.kind = PadChange::Kind::Button,
+                            .device = event.gbutton.which,
+                            .control = event.gbutton.button,
+                            .value = event.gbutton.down ? std::int16_t{1} : std::int16_t{0}});
+      break;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+      input.pads.push_back({.kind = PadChange::Kind::Axis,
+                            .device = event.gaxis.which,
+                            .control = event.gaxis.axis,
+                            .value = event.gaxis.value});
       break;
     case SDL_EVENT_MOUSE_MOTION:
       take_motion(event.motion, input);
