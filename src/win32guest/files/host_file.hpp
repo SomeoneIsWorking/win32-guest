@@ -46,7 +46,8 @@ public:
   // The status of a host path that need not be open.
   static int stat(const std::filesystem::path &path, Stat &out);
 
-  HostFile(int descriptor, std::string guest_path) : descriptor_(descriptor), guest_path_(std::move(guest_path)) {}
+  HostFile(int descriptor, std::string guest_path, Access access)
+      : descriptor_(descriptor), guest_path_(std::move(guest_path)), access_(access) {}
   ~HostFile() override;
 
   int read(std::span<std::uint8_t> bytes, std::size_t &done) const;
@@ -55,15 +56,23 @@ public:
   int seek(std::int64_t distance, Origin origin, std::uint64_t &position) const;
   // SetEndOfFile: the file ends at the current position.
   [[nodiscard]] int truncate_here() const;
+  // Extends the file to `size` bytes, as a file mapping larger than the file does.
+  [[nodiscard]] int grow(std::uint64_t size) const;
   [[nodiscard]] int sync() const;
   int status(Stat &out) const;
   [[nodiscard]] const std::string &guest_path() const {
     return guest_path_;
   }
+  [[nodiscard]] Access access() const {
+    return access_;
+  }
+  // A second descriptor of the same open file, for a file mapping that outlives the handle.
+  int duplicate(int &out) const;
 
 private:
   int descriptor_;
   std::string guest_path_;
+  Access access_;
 };
 
 } // namespace win32guest::files

@@ -243,7 +243,7 @@ std::optional<std::uint32_t> AddressSpace::map_view(const SharedView &view) {
   if (mmap(host_ + *base,
            bytes,
            PROT_READ | PROT_WRITE,
-           MAP_SHARED | MAP_FIXED,
+           (view.shared ? MAP_SHARED : MAP_PRIVATE) | MAP_FIXED,
            view.descriptor,
            static_cast<off_t>(view.offset)) == MAP_FAILED) {
     throw std::system_error(errno, std::generic_category(), "map a file mapping view");

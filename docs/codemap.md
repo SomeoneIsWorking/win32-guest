@@ -7,7 +7,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | Module | Owns | Entry point |
 |---|---|---|
 | `memory/address_space` | the 4 GiB guest reservation as one contiguous `X86pMem`; Win32 allocations on 64 KiB boundaries, each page free, reserved or committed with its recorded protection (committed is host read/write); placement at a base, bottom-up from 0x10000000, or top-down below 0x7fff0000; VirtualQuery runs; mapped views, each a MAP_SHARED mapping of a section's memory into the reservation; checked guest reads and writes | `memory::AddressSpace` |
-| `memory/section` | a pagefile-backed file mapping: zero-filled host shared memory (memfd) that each view maps | `memory::Section` |
+| `memory/section` | a file mapping: zero-filled host shared memory (memfd) for a pagefile-backed one, a duplicate of the file's descriptor for a file-backed one; whether writable views share their writes | `memory::Section` |
 | `memory/guest_heaps` | HeapCreate heaps and the process heap: best-fit blocks with coalescing over 16 MiB chunks | `memory::GuestHeaps` |
 | `image/` | PE32 files on disk, images mapped through x86port `pe_image`, module name keys | `image::ImageFile`, `image::MappedImage`, `image::module_key` |
 | `imports/catalog` | the host services a process can bind to, each with its stdcall argument count | `imports::Catalog`, `imports::Service` |
@@ -33,7 +33,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `kernel/power_supply` | the host's system power source: AC, system battery (device batteries excluded), capacity and rate | `kernel::host_power_supply` |
 | `kernel/handle_table`, `kernel/object_namespace` | guest handles to kernel objects; named objects | `kernel::HandleTable`, `kernel::ObjectNamespace` |
 | `files/path_map` | guest drive mounts to host paths, case-insensitively, and back; each mount read-only unless the port marks it writable; GetFullPathName's rule | `files::PathMap`, `files::full_path` |
-| `files/host_file` | an open file or directory handle over a host file: create dispositions, reads, writes, seeks, truncation, status and file times | `files::HostFile` |
+| `files/host_file` | an open file or directory handle over a host file: create dispositions, reads, writes, seeks, truncation and growth, status and file times, the descriptor duplicated for a file mapping | `files::HostFile` |
 | `files/win32_error` | errno to the Win32 error codes | `files::win32_error` |
 | `files/known_folders` | the guest's standard folders (Windows, system32, Program Files, the "Player" profile and its Documents and AppData) by name and by CSIDL; the environment block and the directory services use them | `files::known_folder`, `files::kProfileFolder` |
 | `files/directory_search` | a FindFirstFile handle: one directory's matching entries in NTFS order, with "." and ".." off a drive root; FindFirstFile's wildcard rule | `files::DirectorySearch`, `files::WildcardPattern` |
@@ -77,5 +77,11 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `services/advapi32_*`, `services/kernel32_*`, `services/user32_*`, `services/shell32_*`, `services/ole32_*`, `services/oleaut32_*`, `services/winsock_*` (WSOCK32 and WS2_32 by ordinal, each DLL's own numbering), `services/winhttp_*`, `services/wininet_*`, `services/powrprof_*`, `services/dinput8` (DirectInput8Create and the IDirectInput8W and system mouse slot tables; game controllers are XInput's, so the controller class enumerates none) | host services, one file per DLL concern | each file's `<dll>_<concern>()` |
 | `d3d9/bridge` (target `win32guest::d3d9`, DXVK native) | the guest's Direct3D 9: DXVK objects as guest proxies, `Direct3DCreate9` and each interface's slot table in vtable order | `d3d9::Bridge`, `d3d9::add_d3d9_services` |
 | `d3d9/method_marshal` | one guest stdcall COM call onto the DXVK method: scalars, pointer-free structures copied in and out, interfaces to and from their proxies; the only header that sees DXVK's Windows types | `d3d9::Forward`, `d3d9::Argument` |
-| `d3d9/direct3d9` | IDirect3D9: adapter, mode, format and caps queries | `interface_slots<IDirect3D9>` |
+| `d3d9/direct3d9` | IDirect3D9: adapter, mode, format and caps queries, CreateDevice | `interface_slots<IDirect3D9>` |
+| `d3d9/parameters` | the hand-marshalled structures: D3DPRESENT_PARAMETERS and D3DDEVICE_CREATION_PARAMETERS with their windows, host and guest window handles | `d3d9::host_window`, `d3d9::guest_window` |
+| `d3d9/query_interface` | the slot table each IID names, for QueryInterface on any interface | `d3d9::slots_for` |
+| `d3d9/device`, `d3d9/swap_chain`, `d3d9/resources`, `d3d9/pipeline_objects` | the slot tables of IDirect3DDevice9, the swap chain, the resources (surfaces, volumes, buffers, textures) and the state block, declaration, shader and query objects | `interface_slots<I>` |
+| `d3d9/device_data` | the device methods whose guest data is an array sized by its own rule: shader token streams to the end token (comments and instructions by their lengths, shader model 2 and later), vertex declarations to D3DDECL_END, shader constants per register, Clear's rectangles, the user-pointer draws by primitive type | `d3d9::create_vertex_shader` and the other array handlers |
+| `d3d9/locked_memory` | a guest block for each open lock of DXVK memory, filled on lock and written back on unlock as the lock flags ask; nested locks of a subresource | `d3d9::LockedMemory` |
+| `d3d9/locks` | Lock/LockRect/LockBox and their unlocks: the locked region's byte size from the format (bytes per pixel or per 4x4 block) and the pitches DXVK returns | `d3d9::lock_texture` and the other lock handlers |
 | `services/standard_catalog` | every service file, in one catalog | `services::standard_catalog` |

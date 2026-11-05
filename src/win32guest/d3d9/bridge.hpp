@@ -2,6 +2,7 @@
 
 #include "win32guest/com/guest_vtables.hpp"
 #include "win32guest/com/host_proxies.hpp"
+#include "win32guest/d3d9/locked_memory.hpp"
 #include "win32guest/imports/catalog.hpp"
 #include "win32guest/process/host_extension.hpp"
 #include "win32guest/process/process.hpp"
@@ -26,10 +27,15 @@ public:
   void released(std::uint32_t object) {
     proxies_.forget(object);
   }
+  // The guest blocks standing for DXVK's locked memory.
+  LockedMemory &locks() {
+    return locks_;
+  }
 
 private:
   com::GuestVtables vtables_;
   com::HostProxies proxies_;
+  LockedMemory locks_;
 };
 
 // The d3d9.dll exports and every interface method with a handler.

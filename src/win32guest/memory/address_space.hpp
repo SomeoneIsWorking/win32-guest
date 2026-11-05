@@ -49,6 +49,8 @@ struct SharedView {
   std::uint64_t offset;
   std::uint32_t size;
   std::uint32_t protect;
+  // Writes reach the section; a private view keeps its own copy of each page it writes.
+  bool shared;
 };
 
 // One run of pages with the same allocation, state and protection: VirtualQuery's answer.

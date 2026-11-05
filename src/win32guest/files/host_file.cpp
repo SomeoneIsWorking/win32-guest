@@ -62,7 +62,7 @@ HostFile::Opened HostFile::open(const Request &request) {
   if (descriptor < 0) {
     return {nullptr, errno, existed};
   }
-  return {std::make_shared<HostFile>(descriptor, request.guest), 0, existed};
+  return {std::make_shared<HostFile>(descriptor, request.guest, request.access), 0, existed};
 }
 
 int HostFile::stat(const std::filesystem::path &path, Stat &out) {
@@ -76,6 +76,11 @@ int HostFile::stat(const std::filesystem::path &path, Stat &out) {
 
 HostFile::~HostFile() {
   ::close(descriptor_);
+}
+
+int HostFile::duplicate(int &out) const {
+  out = fcntl(descriptor_, F_DUPFD_CLOEXEC, 0);
+  return out < 0 ? errno : 0;
 }
 
 int HostFile::read(std::span<std::uint8_t> bytes, std::size_t &done) const {
@@ -119,6 +124,10 @@ int HostFile::seek(std::int64_t distance, Origin origin, std::uint64_t &position
   }
   position = static_cast<std::uint64_t>(landed);
   return 0;
+}
+
+int HostFile::grow(std::uint64_t size) const {
+  return ::ftruncate(descriptor_, static_cast<off_t>(size)) != 0 ? errno : 0;
 }
 
 int HostFile::truncate_here() const {

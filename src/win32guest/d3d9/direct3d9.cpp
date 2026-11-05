@@ -24,7 +24,7 @@ constexpr std::array kExports{
 };
 
 constexpr std::array kDirect3D9{
-    WIN32GUEST_D3D9_PENDING(IDirect3D9, QueryInterface),
+    Service{{"d3d9.dll", "IDirect3D9::QueryInterface"}, &query_interface<IDirect3D9>, 3},
     WIN32GUEST_D3D9_SLOT(IDirect3D9, AddRef),
     Service{{"d3d9.dll", "IDirect3D9::Release"}, &release<IDirect3D9>, 1},
     WIN32GUEST_D3D9_PENDING(IDirect3D9, RegisterSoftwareDevice),
@@ -40,7 +40,7 @@ constexpr std::array kDirect3D9{
     WIN32GUEST_D3D9_SLOT(IDirect3D9, CheckDeviceFormatConversion),
     WIN32GUEST_D3D9_SLOT(IDirect3D9, GetDeviceCaps),
     WIN32GUEST_D3D9_PENDING(IDirect3D9, GetAdapterMonitor),
-    WIN32GUEST_D3D9_PENDING(IDirect3D9, CreateDevice),
+    WIN32GUEST_D3D9_SLOT(IDirect3D9, CreateDevice),
 };
 
 } // namespace
@@ -52,6 +52,21 @@ template <> std::span<const imports::Service> interface_slots<IDirect3D9>() {
 void add_d3d9_services(imports::Catalog &catalog) {
   catalog.add(kExports);
   catalog.add_slots(kDirect3D9);
+  catalog.add_slots(interface_slots<IDirect3DDevice9>());
+  catalog.add_slots(interface_slots<IDirect3DSwapChain9>());
+  catalog.add_slots(interface_slots<IDirect3DSurface9>());
+  catalog.add_slots(interface_slots<IDirect3DVolume9>());
+  catalog.add_slots(interface_slots<IDirect3DVertexBuffer9>());
+  catalog.add_slots(interface_slots<IDirect3DIndexBuffer9>());
+  catalog.add_slots(interface_slots<IDirect3DBaseTexture9>());
+  catalog.add_slots(interface_slots<IDirect3DTexture9>());
+  catalog.add_slots(interface_slots<IDirect3DCubeTexture9>());
+  catalog.add_slots(interface_slots<IDirect3DVolumeTexture9>());
+  catalog.add_slots(interface_slots<IDirect3DVertexDeclaration9>());
+  catalog.add_slots(interface_slots<IDirect3DVertexShader9>());
+  catalog.add_slots(interface_slots<IDirect3DPixelShader9>());
+  catalog.add_slots(interface_slots<IDirect3DStateBlock9>());
+  catalog.add_slots(interface_slots<IDirect3DQuery9>());
 }
 
 } // namespace win32guest::d3d9

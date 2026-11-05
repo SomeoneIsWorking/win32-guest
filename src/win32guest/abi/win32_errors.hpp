@@ -35,6 +35,7 @@ inline constexpr std::uint32_t kErrorNotOwner = 288;
 inline constexpr std::uint32_t kErrorTooManyPosts = 298;
 inline constexpr std::uint32_t kErrorInvalidAddress = 487;
 inline constexpr std::uint32_t kErrorNoAccess = 998;
+inline constexpr std::uint32_t kErrorFileInvalid = 1006;
 inline constexpr std::uint32_t kErrorNoUnicodeTranslation = 1113;
 inline constexpr std::uint32_t kErrorMappedAlignment = 1132;
 inline constexpr std::uint32_t kErrorOldWinVersion = 1150;
