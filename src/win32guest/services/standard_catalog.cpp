@@ -11,6 +11,7 @@
 #include "win32guest/services/gdiplus_runtime.hpp"
 #include "win32guest/services/host_identity.hpp"
 #include "win32guest/services/imm32_contexts.hpp"
+#include "win32guest/services/iphlpapi_adapters.hpp"
 #include "win32guest/services/secur32_sspi.hpp"
 #include "win32guest/services/kernel32_debug.hpp"
 #include "win32guest/services/kernel32_directories.hpp"
@@ -56,6 +57,7 @@
 #include "win32guest/services/winhttp_client.hpp"
 #include "win32guest/services/wininet_client.hpp"
 #include "win32guest/services/winmm_time.hpp"
+#include "win32guest/services/winsock_addresses.hpp"
 #include "win32guest/services/winsock_sockets.hpp"
 #include "win32guest/services/winsock_startup.hpp"
 
@@ -112,6 +114,7 @@ imports::Catalog standard_catalog() {
   catalog.add(gdiplus_runtime());
   catalog.add(host_identity());
   catalog.add(imm32_contexts());
+  catalog.add(iphlpapi_adapters());
   catalog.add(secur32_sspi());
   catalog.add(xinput());
   catalog.add(user32_resources());
@@ -120,6 +123,7 @@ imports::Catalog standard_catalog() {
   catalog.add(winhttp_client());
   catalog.add(wininet_client());
   catalog.add(winsock_startup());
+  catalog.add(winsock_addresses());
   catalog.add(winsock_sockets());
   return catalog;
 }

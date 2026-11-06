@@ -150,8 +150,59 @@ void bind_socket(GuestCall &call, Process &process) {
   call.ret(0);
 }
 
-// (socket, address, address length pointer): getsockname
-void socket_name(GuestCall &call, Process &process) {
+// (socket, address, address length)
+void connect_socket(GuestCall &call, Process &process) {
+  const auto socket = socket_of(call, process, 0);
+  if (!socket) {
+    call.ret(kSocketError);
+    return;
+  }
+  const auto address = net::host_address(guest_bytes(call, call.arg(1), call.arg(2)));
+  if (!address) {
+    fail(call, kWsaEFault);
+    return;
+  }
+  if (::connect(socket->descriptor(), reinterpret_cast<const sockaddr *>(&address->storage), address->length) == 0) {
+    call.ret(0);
+    return;
+  }
+  if (errno != EINPROGRESS) {
+    fail(call, net::winsock_error(errno));
+    return;
+  }
+  if (!socket->blocking()) {
+    fail(call, kWsaEWouldBlock);
+    return;
+  }
+  wait_for(process, {socket->descriptor(), POLLOUT, 0}, kForever);
+  int error = 0;
+  socklen_t length = sizeof error;
+  if (::getsockopt(socket->descriptor(), SOL_SOCKET, SO_ERROR, &error, &length) != 0) {
+    error = errno;
+  }
+  if (error != 0) {
+    fail(call, net::winsock_error(error));
+    return;
+  }
+  call.ret(0);
+}
+
+// (socket, how): SD_RECEIVE, SD_SEND and SD_BOTH are the host's SHUT_* numbers.
+void shutdown_socket(GuestCall &call, Process &process) {
+  const auto socket = socket_of(call, process, 0);
+  if (!socket) {
+    call.ret(kSocketError);
+    return;
+  }
+  if (::shutdown(socket->descriptor(), static_cast<int>(call.arg(1))) != 0) {
+    fail(call, net::winsock_error(errno));
+    return;
+  }
+  call.ret(0);
+}
+
+// (socket, address, address length pointer): getsockname and getpeername.
+template <auto HostName> void endpoint_name(GuestCall &call, Process &process) {
   const auto socket = socket_of(call, process, 0);
   if (!socket) {
     call.ret(kSocketError);
@@ -159,7 +210,7 @@ void socket_name(GuestCall &call, Process &process) {
   }
   net::HostAddress address;
   address.length = sizeof address.storage;
-  if (::getsockname(socket->descriptor(), reinterpret_cast<sockaddr *>(&address.storage), &address.length) != 0) {
+  if (HostName(socket->descriptor(), reinterpret_cast<sockaddr *>(&address.storage), &address.length) != 0) {
     fail(call, net::winsock_error(errno));
     return;
   }
@@ -539,18 +590,6 @@ void internet_text(GuestCall &call, Process &process) {
   call.ret(buffer);
 }
 
-// The Winsock error for a failed host lookup.
-std::uint32_t lookup_error(int result) {
-  switch (result) {
-  case EAI_NONAME:
-    return kWsaHostNotFound;
-  case EAI_AGAIN:
-    return kWsaTryAgain;
-  default:
-    return kWsaNoRecovery;
-  }
-}
-
 // (name): the host's IPv4 addresses for `name`, as a hostent in the thread's own block
 void host_by_name(GuestCall &call, Process &process) {
   // hostent on x86: h_name, h_aliases, h_addrtype and h_length (two shorts), h_addr_list.
@@ -579,7 +618,7 @@ void host_by_name(GuestCall &call, Process &process) {
   }
   lucent::debug("net", "gethostbyname(\"{}\"): {} address(es)", name, addresses.size());
   if (result != 0 || addresses.empty()) {
-    call.set_last_error(result != 0 ? lookup_error(result) : kWsaNoData);
+    call.set_last_error(result != 0 ? net::lookup_error(result) : kWsaNoData);
     call.ret(0);
     return;
   }
@@ -650,7 +689,9 @@ void get_socket_option_1(GuestCall &call, Process &process) {
 constexpr std::array kServices{
     WIN32GUEST_WINSOCK(2, bind_socket, 3),
     WIN32GUEST_WINSOCK(3, close_socket, 1),
-    WIN32GUEST_WINSOCK(6, socket_name, 3),
+    WIN32GUEST_WINSOCK(4, connect_socket, 3),
+    WIN32GUEST_WINSOCK(5, endpoint_name<::getpeername>, 3),
+    WIN32GUEST_WINSOCK(6, endpoint_name<::getsockname>, 3),
     WIN32GUEST_WINSOCK(8, host_to_network_long, 1),
     WIN32GUEST_WINSOCK(9, host_to_network_short, 1),
     WIN32GUEST_WINSOCK(14, host_to_network_long, 1),
@@ -660,6 +701,7 @@ constexpr std::array kServices{
     WIN32GUEST_WINSOCK(18, select_sockets, 5),
     WIN32GUEST_WINSOCK(19, send_socket, 4),
     WIN32GUEST_WINSOCK(20, send_to, 6),
+    WIN32GUEST_WINSOCK(22, shutdown_socket, 2),
     WIN32GUEST_WINSOCK(23, socket_create, 3),
     WIN32GUEST_WINSOCK(52, host_by_name, 1),
     WIN32GUEST_WINSOCK(57, host_name, 2),

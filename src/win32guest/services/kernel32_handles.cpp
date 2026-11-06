@@ -54,6 +54,7 @@ void duplicate_handle(abi::GuestCall &call, process::Process &process) {
 constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "CloseHandle"}, close_handle, 1},
     imports::Service{{"kernel32.dll", "DuplicateHandle"}, duplicate_handle, 7},
+    imports::Service{{"ws2_32.dll", "WSACloseEvent"}, close_handle, 1},
 };
 
 } // namespace

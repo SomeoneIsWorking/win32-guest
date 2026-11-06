@@ -2,6 +2,8 @@
 
 #include "win32guest/abi/win32_errors.hpp"
 
+#include <netdb.h>
+
 #include <cerrno>
 
 namespace win32guest::net {
@@ -75,6 +77,17 @@ std::uint32_t winsock_error(int host_errno) {
     return kWsaEHostUnreach;
   default:
     return kWsaEInval;
+  }
+}
+
+std::uint32_t lookup_error(int result) {
+  switch (result) {
+  case EAI_NONAME:
+    return kWsaHostNotFound;
+  case EAI_AGAIN:
+    return kWsaTryAgain;
+  default:
+    return kWsaNoRecovery;
   }
 }
 

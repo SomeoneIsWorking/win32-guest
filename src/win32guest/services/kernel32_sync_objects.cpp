@@ -287,6 +287,11 @@ void wait_for_multiple(abi::GuestCall &call, process::Process &process) {
   wait_for(call, process, handles, call.arg(2) != 0, call.arg(3));
 }
 
+// A WSAEVENT is a manual-reset event handle; the other WSA*Event calls are the kernel32 ones.
+void wsa_create_event(abi::GuestCall &call, process::Process &process) {
+  call.ret(process.handles().insert(std::make_shared<kernel::Event>(true, false)));
+}
+
 constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "CreateEventA"}, create_event_a, 4},
     imports::Service{{"kernel32.dll", "CreateEventW"}, create_event_w, 4},
@@ -310,6 +315,10 @@ constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "WaitForSingleObjectEx"}, wait_for_single_object, 3},
     imports::Service{{"kernel32.dll", "WaitForMultipleObjects"}, wait_for_multiple, 4},
     imports::Service{{"kernel32.dll", "WaitForMultipleObjectsEx"}, wait_for_multiple, 5},
+    imports::Service{{"ws2_32.dll", "WSACreateEvent"}, wsa_create_event, 0},
+    imports::Service{{"ws2_32.dll", "WSASetEvent"}, set_event, 1},
+    imports::Service{{"ws2_32.dll", "WSAResetEvent"}, reset_event, 1},
+    imports::Service{{"ws2_32.dll", "WSAWaitForMultipleEvents"}, wait_for_multiple, 5},
 };
 
 } // namespace

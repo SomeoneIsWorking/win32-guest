@@ -55,6 +55,7 @@ add_library(win32guest STATIC
   src/win32guest/memory/section.cpp
   src/win32guest/net/host_socket.cpp
   src/win32guest/net/http_transfer.cpp
+  src/win32guest/net/network_adapters.cpp
   src/win32guest/net/socket_address.cpp
   src/win32guest/net/socket_option.cpp
   src/win32guest/net/winsock_error.cpp
@@ -124,6 +125,7 @@ add_library(win32guest STATIC
   src/win32guest/services/gdiplus_runtime.cpp
   src/win32guest/services/host_identity.cpp
   src/win32guest/services/imm32_contexts.cpp
+  src/win32guest/services/iphlpapi_adapters.cpp
   src/win32guest/services/secur32_sspi.cpp
   src/win32guest/services/xinput.cpp
   src/win32guest/gdi/font_library.cpp
@@ -135,6 +137,7 @@ add_library(win32guest STATIC
   src/win32guest/services/winmm_time.cpp
   src/win32guest/services/winhttp_client.cpp
   src/win32guest/services/wininet_client.cpp
+  src/win32guest/services/winsock_addresses.cpp
   src/win32guest/services/winsock_sockets.cpp
   src/win32guest/services/winsock_startup.cpp
   src/win32guest/text/caseless.cpp
