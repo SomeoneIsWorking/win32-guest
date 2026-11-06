@@ -137,9 +137,40 @@ void system_parameters_info(abi::GuestCall &call, process::Process &process) {
   call.ret(1);
 }
 
+// (thread): every thread types on US English, the locale kernel32_locale reports.
+void get_keyboard_layout(abi::GuestCall &call, process::Process & /*process*/) {
+  constexpr std::uint32_t kEnglishUsLayout = 0x04090409;
+  call.ret(kEnglishUsLayout);
+}
+
+// (count, inputs, size): only the zero mouse move that keeps a display awake, which changes nothing.
+void send_input(abi::GuestCall &call, process::Process & /*process*/) {
+  constexpr std::uint32_t kInputBytes = 28;
+  constexpr std::uint32_t kInputMouse = 0;
+  constexpr std::uint32_t kMouseEventMove = 1;
+  constexpr std::uint32_t kMouseDx = 4;
+  constexpr std::uint32_t kMouseDy = 8;
+  constexpr std::uint32_t kMouseFlags = 16;
+  if (call.arg(2) != kInputBytes) {
+    call.set_last_error(kErrorInvalidParameter);
+    call.ret(0);
+    return;
+  }
+  for (std::uint32_t i = 0; i < call.arg(0); ++i) {
+    const std::uint32_t input = call.arg(1) + i * kInputBytes;
+    if (load32(call.memory(), input) != kInputMouse || load32(call.memory(), input + kMouseFlags) != kMouseEventMove ||
+        load32(call.memory(), input + kMouseDx) != 0 || load32(call.memory(), input + kMouseDy) != 0) {
+      throw std::runtime_error("SendInput beyond a zero mouse move is not implemented");
+    }
+  }
+  call.ret(call.arg(0));
+}
+
 constexpr std::array kServices{
     imports::Service{{"user32.dll", "GetKeyState"}, get_key_state, 1},
     imports::Service{{"user32.dll", "GetAsyncKeyState"}, get_async_key_state, 1},
+    imports::Service{{"user32.dll", "GetKeyboardLayout"}, get_keyboard_layout, 1},
+    imports::Service{{"user32.dll", "SendInput"}, send_input, 3},
     imports::Service{{"user32.dll", "GetSystemMetrics"}, get_system_metrics, 1},
     imports::Service{{"user32.dll", "SystemParametersInfoA"}, system_parameters_info, 4},
     imports::Service{{"user32.dll", "SystemParametersInfoW"}, system_parameters_info, 4},
