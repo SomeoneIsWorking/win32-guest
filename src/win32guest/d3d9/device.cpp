@@ -1,5 +1,6 @@
 #include "win32guest/d3d9/device_data.hpp"
 #include "win32guest/d3d9/method_marshal.hpp"
+#include "win32guest/d3d9/present.hpp"
 
 #include <array>
 
@@ -26,7 +27,7 @@ constexpr std::array kDevice9{
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, GetSwapChain),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, GetNumberOfSwapChains),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, Reset),
-    WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, Present),
+    Service{{"d3d9.dll", "IDirect3DDevice9::Present"}, &present, 5},
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, GetBackBuffer),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, GetRasterStatus),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, SetDialogBoxMode),

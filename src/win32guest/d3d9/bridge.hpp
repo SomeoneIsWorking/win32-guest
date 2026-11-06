@@ -2,6 +2,7 @@
 
 #include "win32guest/com/guest_vtables.hpp"
 #include "win32guest/com/host_proxies.hpp"
+#include "win32guest/d3d9/frame_capture.hpp"
 #include "win32guest/d3d9/locked_memory.hpp"
 #include "win32guest/imports/catalog.hpp"
 #include "win32guest/process/host_extension.hpp"
@@ -31,11 +32,16 @@ public:
   LockedMemory &locks() {
     return locks_;
   }
+  // What the guest presents, for host tools.
+  FrameCapture &frames() {
+    return frames_;
+  }
 
 private:
   com::GuestVtables vtables_;
   com::HostProxies proxies_;
   LockedMemory locks_;
+  FrameCapture frames_;
 };
 
 // The d3d9.dll exports and every interface method with a handler.
