@@ -124,6 +124,7 @@ add_library(win32guest STATIC
   src/win32guest/services/gdiplus_runtime.cpp
   src/win32guest/services/host_identity.cpp
   src/win32guest/services/imm32_contexts.cpp
+  src/win32guest/services/secur32_sspi.cpp
   src/win32guest/services/xinput.cpp
   src/win32guest/gdi/font_library.cpp
   src/win32guest/gdi/objects.cpp

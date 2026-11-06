@@ -1,9 +1,11 @@
 #include "win32guest/process/process.hpp"
 
 #include "win32guest/files/guest_path.hpp"
+#include "win32guest/files/known_folders.hpp"
 #include "win32guest/text/code_page.hpp"
 
 #include <lucent/log.h>
+#include <lucent/text.h>
 
 #include <algorithm>
 #include <array>
@@ -115,12 +117,16 @@ std::optional<std::uint32_t> Process::load_library(std::string_view name, GuestT
   std::string_view module = name;
   if (name.find_first_of("\\/") != std::string_view::npos) {
     const std::string guest = files::full_path(current_directory_, name);
-    const auto host = paths_.host_path(guest);
-    if (!host) {
-      return std::nullopt;
-    }
-    file = host->path;
     module = name.substr(name.find_last_of("\\/") + 1);
+    const std::string_view folder = std::string_view(guest).substr(0, guest.find_last_of('\\'));
+    // A host-provided DLL has no file, so the system folder is searched by name.
+    if (!lucent::text::ascii_iequals(folder, files::kSystemFolder)) {
+      const auto host = paths_.host_path(guest);
+      if (!host) {
+        return std::nullopt;
+      }
+      file = host->path;
+    }
   }
   const auto handle = loader_.load(module, file);
   if (handle) {

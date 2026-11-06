@@ -11,6 +11,7 @@
 
 #include <array>
 #include <cerrno>
+#include <cstring>
 #include <filesystem>
 #include <format>
 #include <limits>
@@ -34,6 +35,12 @@ constexpr std::uint32_t kFlagDeleteOnClose = 0x04000000;
 constexpr std::uint32_t kFlagBackupSemantics = 0x02000000;
 // OVERLAPPED.Offset and OffsetHigh, the position a read or write on a synchronous handle starts at.
 constexpr std::uint32_t kOverlappedOffset = 0x08;
+// FILE_INFO_BY_HANDLE_CLASS values and the structures they fill.
+constexpr std::uint32_t kFileBasicInfo = 0;
+constexpr std::uint32_t kFileStandardInfo = 1;
+constexpr std::size_t kFileBasicInfoBytes = 40;
+constexpr std::size_t kFileStandardInfoBytes = 24;
+constexpr std::size_t kStandardInfoDirectory = 21;
 
 std::optional<files::HostFile::Disposition> disposition_of(std::uint32_t value) {
   switch (value) {
@@ -318,6 +325,53 @@ void get_file_time(abi::GuestCall &call, process::Process &process) {
   call.ret(1);
 }
 
+// FILE_BASIC_INFO: creation, access, write and change times, then the attributes.
+bool store_basic_info(abi::GuestCall &call, std::uint32_t address, const files::HostFile::Stat &stat) {
+  std::array<std::uint8_t, kFileBasicInfoBytes> info{};
+  const std::array times{stat.write_file_time, stat.access_file_time, stat.write_file_time, stat.write_file_time};
+  std::memcpy(info.data(), times.data(), sizeof(times));
+  const std::uint32_t attributes = file_attributes(stat);
+  std::memcpy(info.data() + sizeof(times), &attributes, sizeof(attributes));
+  return call.memory().write(address, info);
+}
+
+// FILE_STANDARD_INFO: allocation and file sizes, links, delete pending, directory.
+bool store_standard_info(abi::GuestCall &call, std::uint32_t address, const files::HostFile::Stat &stat) {
+  std::array<std::uint8_t, kFileStandardInfoBytes> info{};
+  const std::uint64_t size = stat.directory ? 0 : stat.size;
+  const std::array sizes{size, size};
+  std::memcpy(info.data(), sizes.data(), sizeof(sizes));
+  const std::uint32_t links = 1;
+  std::memcpy(info.data() + sizeof(sizes), &links, sizeof(links));
+  info[kStandardInfoDirectory] = stat.directory ? 1 : 0;
+  return call.memory().write(address, info);
+}
+
+// (handle, class, buffer, size)
+void get_file_information_by_handle_ex(abi::GuestCall &call, process::Process &process) {
+  const std::uint32_t information = call.arg(1);
+  if (information != kFileBasicInfo && information != kFileStandardInfo) {
+    throw std::runtime_error(std::format("GetFileInformationByHandleEx class {} is not implemented", information));
+  }
+  if (call.arg(3) < (information == kFileBasicInfo ? kFileBasicInfoBytes : kFileStandardInfoBytes)) {
+    call.set_last_error(kErrorBadLength);
+    call.ret(0);
+    return;
+  }
+  const auto file = file_arg(call, process);
+  const auto stat = file == nullptr ? std::nullopt : status_of(call, *file);
+  if (!stat) {
+    call.ret(0);
+    return;
+  }
+  const bool stored = information == kFileBasicInfo ? store_basic_info(call, call.arg(2), *stat)
+                                                    : store_standard_info(call, call.arg(2), *stat);
+  if (!stored) {
+    call.set_last_error(kErrorNoAccess);
+  }
+  call.ret(stored ? 1 : 0);
+}
+
 void flush_file_buffers(abi::GuestCall &call, process::Process &process) {
   const auto file = file_arg(call, process);
   const int error = file == nullptr ? 0 : file->sync();
@@ -458,6 +512,7 @@ constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "GetFileSize"}, get_file_size, 2},
     imports::Service{{"kernel32.dll", "GetFileSizeEx"}, get_file_size_ex, 2},
     imports::Service{{"kernel32.dll", "GetFileTime"}, get_file_time, 4},
+    imports::Service{{"kernel32.dll", "GetFileInformationByHandleEx"}, get_file_information_by_handle_ex, 4},
     imports::Service{{"kernel32.dll", "FlushFileBuffers"}, flush_file_buffers, 1},
     imports::Service{{"kernel32.dll", "SetEndOfFile"}, set_end_of_file, 1},
     imports::Service{{"kernel32.dll", "GetFileAttributesA"}, get_file_attributes_a, 1},

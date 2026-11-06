@@ -234,6 +234,16 @@ void load_library_ex_w(abi::GuestCall &call, process::Process &process) {
   load_library_ex(call, process, utf8_from_wide(call.wide_string_arg(0)));
 }
 
+// (module): every module stays mapped, as a pinned one does.
+void free_library(abi::GuestCall &call, process::Process &process) {
+  if (!module_path(process, call.arg(0))) {
+    call.set_last_error(kErrorInvalidHandle);
+    call.ret(0);
+    return;
+  }
+  call.ret(1);
+}
+
 void disable_thread_library_calls(abi::GuestCall &call, process::Process &process) {
   call.ret(process.modules().disable_thread_calls(call.arg(0)) ? 1 : 0);
 }
@@ -276,6 +286,7 @@ constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "GetModuleFileNameW"}, get_module_file_name_w, 3},
     imports::Service{{"kernel32.dll", "GetProcAddress"}, get_proc_address, 2},
     imports::Service{{"kernel32.dll", "DisableThreadLibraryCalls"}, disable_thread_library_calls, 1},
+    imports::Service{{"kernel32.dll", "FreeLibrary"}, free_library, 1},
     imports::Service{{"kernel32.dll", "LoadLibraryA"}, load_library_a, 1},
     imports::Service{{"kernel32.dll", "LoadLibraryW"}, load_library_w, 1},
     imports::Service{{"kernel32.dll", "LoadLibraryExA"}, load_library_ex_a, 3},

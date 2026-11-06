@@ -11,6 +11,7 @@
 #include "win32guest/services/gdiplus_runtime.hpp"
 #include "win32guest/services/host_identity.hpp"
 #include "win32guest/services/imm32_contexts.hpp"
+#include "win32guest/services/secur32_sspi.hpp"
 #include "win32guest/services/kernel32_debug.hpp"
 #include "win32guest/services/kernel32_directories.hpp"
 #include "win32guest/services/kernel32_environment.hpp"
@@ -111,6 +112,7 @@ imports::Catalog standard_catalog() {
   catalog.add(gdiplus_runtime());
   catalog.add(host_identity());
   catalog.add(imm32_contexts());
+  catalog.add(secur32_sspi());
   catalog.add(xinput());
   catalog.add(user32_resources());
   catalog.add(user32_windows());

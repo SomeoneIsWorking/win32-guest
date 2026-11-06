@@ -1,6 +1,7 @@
 #pragma once
 
 #include "win32guest/com/apartments.hpp"
+#include "win32guest/com/guest_vtables.hpp"
 #include "win32guest/dinput/direct_input_objects.hpp"
 #include "win32guest/files/path_map.hpp"
 #include "win32guest/gdi/font_library.hpp"
@@ -152,6 +153,9 @@ public:
   }
   [[nodiscard]] user::MessageQueues &message_queues() {
     return message_queues_;
+  }
+  [[nodiscard]] com::GuestVtables &security_tables() {
+    return security_tables_;
   }
   [[nodiscard]] dinput::DirectInputObjects &direct_input() {
     return direct_input_;
@@ -311,6 +315,7 @@ private:
   user::RawMouse raw_mouse_;
   user::Keyboard keyboard_;
   user::KeyboardHooks keyboard_hooks_;
+  com::GuestVtables security_tables_;
   dinput::DirectInputObjects direct_input_;
   net::Winsock winsock_;
   com::Apartments apartments_;
