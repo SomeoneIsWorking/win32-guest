@@ -19,3 +19,5 @@ const std::uint32_t exit_code = process.run();
 Built with Clang (`CMAKE_CXX_COMPILER_ID=Clang`), C++20, `-Werror`; `.clang-format` and
 `.clang-tidy` are the style. See [docs/codemap.md](docs/codemap.md) for where each concept lives and
 [docs/project-state.md](docs/project-state.md) for what works.
+
+Built with AI assistance (Claude and other LLMs).
