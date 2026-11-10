@@ -1,9 +1,9 @@
 #include "win32guest/services/standard_catalog.hpp"
 
 #include "win32guest/services/advapi32_random.hpp"
+#include "win32guest/services/advapi32_registry.hpp"
 #include "win32guest/services/advapi32_tracing.hpp"
 #include "win32guest/services/crypt32_stores.hpp"
-#include "win32guest/services/advapi32_registry.hpp"
 #include "win32guest/services/dinput8.hpp"
 #include "win32guest/services/gdi32_fonts.hpp"
 #include "win32guest/services/gdi32_objects.hpp"
@@ -12,15 +12,14 @@
 #include "win32guest/services/host_identity.hpp"
 #include "win32guest/services/imm32_contexts.hpp"
 #include "win32guest/services/iphlpapi_adapters.hpp"
-#include "win32guest/services/secur32_sspi.hpp"
 #include "win32guest/services/kernel32_debug.hpp"
 #include "win32guest/services/kernel32_directories.hpp"
 #include "win32guest/services/kernel32_environment.hpp"
 #include "win32guest/services/kernel32_exceptions.hpp"
 #include "win32guest/services/kernel32_file.hpp"
 #include "win32guest/services/kernel32_file_io.hpp"
-#include "win32guest/services/kernel32_file_moves.hpp"
 #include "win32guest/services/kernel32_file_mapping.hpp"
+#include "win32guest/services/kernel32_file_moves.hpp"
 #include "win32guest/services/kernel32_find_files.hpp"
 #include "win32guest/services/kernel32_handles.hpp"
 #include "win32guest/services/kernel32_heap.hpp"
@@ -38,9 +37,11 @@
 #include "win32guest/services/kernel32_time.hpp"
 #include "win32guest/services/kernel32_version.hpp"
 #include "win32guest/services/kernel32_virtual_memory.hpp"
+#include "win32guest/services/ntdll_process.hpp"
 #include "win32guest/services/ole32_runtime.hpp"
 #include "win32guest/services/oleaut32_strings.hpp"
 #include "win32guest/services/powrprof_power.hpp"
+#include "win32guest/services/secur32_sspi.hpp"
 #include "win32guest/services/shell32_command_line.hpp"
 #include "win32guest/services/shell32_folders.hpp"
 #include "win32guest/services/user32_classes.hpp"
@@ -51,7 +52,6 @@
 #include "win32guest/services/user32_messages.hpp"
 #include "win32guest/services/user32_monitors.hpp"
 #include "win32guest/services/user32_rects.hpp"
-#include "win32guest/services/xinput.hpp"
 #include "win32guest/services/user32_resources.hpp"
 #include "win32guest/services/user32_windows.hpp"
 #include "win32guest/services/winhttp_client.hpp"
@@ -60,6 +60,7 @@
 #include "win32guest/services/winsock_addresses.hpp"
 #include "win32guest/services/winsock_sockets.hpp"
 #include "win32guest/services/winsock_startup.hpp"
+#include "win32guest/services/xinput.hpp"
 
 namespace win32guest::services {
 
@@ -115,6 +116,7 @@ imports::Catalog standard_catalog() {
   catalog.add(host_identity());
   catalog.add(imm32_contexts());
   catalog.add(iphlpapi_adapters());
+  catalog.add(ntdll_process());
   catalog.add(secur32_sspi());
   catalog.add(xinput());
   catalog.add(user32_resources());
