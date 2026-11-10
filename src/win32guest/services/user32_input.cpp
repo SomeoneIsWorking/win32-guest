@@ -143,13 +143,14 @@ void get_keyboard_layout(abi::GuestCall &call, process::Process & /*process*/) {
   call.ret(kEnglishUsLayout);
 }
 
-// (count, inputs, size): only the zero mouse move that keeps a display awake, which changes nothing.
+// (count, inputs, size): only a mouse input that moves nothing, sent to keep a display awake.
 void send_input(abi::GuestCall &call, process::Process & /*process*/) {
   constexpr std::uint32_t kInputBytes = 28;
   constexpr std::uint32_t kInputMouse = 0;
   constexpr std::uint32_t kMouseEventMove = 1;
   constexpr std::uint32_t kMouseDx = 4;
   constexpr std::uint32_t kMouseDy = 8;
+  constexpr std::uint32_t kMouseData = 12;
   constexpr std::uint32_t kMouseFlags = 16;
   if (call.arg(2) != kInputBytes) {
     call.set_last_error(kErrorInvalidParameter);
@@ -158,9 +159,11 @@ void send_input(abi::GuestCall &call, process::Process & /*process*/) {
   }
   for (std::uint32_t i = 0; i < call.arg(0); ++i) {
     const std::uint32_t input = call.arg(1) + i * kInputBytes;
-    if (load32(call.memory(), input) != kInputMouse || load32(call.memory(), input + kMouseFlags) != kMouseEventMove ||
-        load32(call.memory(), input + kMouseDx) != 0 || load32(call.memory(), input + kMouseDy) != 0) {
-      throw std::runtime_error("SendInput beyond a zero mouse move is not implemented");
+    const memory::AddressSpace &memory = call.memory();
+    if (load32(memory, input) != kInputMouse || (load32(memory, input + kMouseFlags) & ~kMouseEventMove) != 0 ||
+        load32(memory, input + kMouseDx) != 0 || load32(memory, input + kMouseDy) != 0 ||
+        load32(memory, input + kMouseData) != 0) {
+      throw std::runtime_error("SendInput of anything but a mouse input that moves nothing is not implemented");
     }
   }
   call.ret(call.arg(0));

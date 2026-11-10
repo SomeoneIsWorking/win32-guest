@@ -39,10 +39,11 @@ struct HostInput {
 
 // The host's window system, SDL3 video, started with the first window and used only from the
 // process's main thread, the host's main thread. In hidden mode every
-// window stays unmapped and the guest still sees it shown.
+// window stays unmapped and the guest still sees it shown. It keeps SDL from taking SIGINT and
+// SIGTERM, which no guest could answer.
 class HostWindows {
 public:
-  explicit HostWindows(bool hidden) : hidden_(hidden) {}
+  explicit HostWindows(bool hidden);
   ~HostWindows();
   HostWindows(const HostWindows &) = delete;
   HostWindows &operator=(const HostWindows &) = delete;

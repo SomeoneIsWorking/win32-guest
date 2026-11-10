@@ -41,6 +41,11 @@ void HostWindowDeleter::operator()(SDL_Window *window) const {
   SDL_DestroyWindow(window);
 }
 
+// Before any SDL start: DXVK starts SDL video at Direct3DCreate9, ahead of the first window.
+HostWindows::HostWindows(bool hidden) : hidden_(hidden) {
+  SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+}
+
 HostWindows::~HostWindows() {
   if (started_) {
     SDL_QuitSubSystem(kSubsystems);
