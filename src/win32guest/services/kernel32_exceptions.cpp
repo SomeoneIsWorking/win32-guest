@@ -10,6 +10,7 @@
 #include <array>
 #include <format>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace win32guest::services {
@@ -19,7 +20,19 @@ constexpr std::uint32_t kMaximumParameters = 15;
 constexpr std::uint32_t kRaiseExceptionArguments = 4;
 constexpr std::uint32_t kCxxException = 0xe06d7363;
 
-// An MSVC C++ throw's first catchable type, and what a std::exception holds at +4.
+// What an MSVC C++ throw carries: a thrown string pointer's text, or what a std::exception holds at +4.
+std::string thrown_message(const memory::AddressSpace &memory, std::string_view type, std::uint32_t object) {
+  if (type == ".PA_W" || type == ".PB_W") {
+    const auto wide = memory.read_wide_string(memory.read32(object).value_or(0));
+    return wide ? utf8_from_wide(*wide) : "?";
+  }
+  if (type == ".PAD" || type == ".PBD") {
+    return memory.read_string(memory.read32(object).value_or(0)).value_or("?");
+  }
+  return memory.read_string(memory.read32(object + 4).value_or(0)).value_or("?");
+}
+
+// An MSVC C++ throw's first catchable type and its message.
 std::string cxx_exception_text(const memory::AddressSpace &memory,
                                std::uint32_t code,
                                const std::vector<std::uint32_t> &information) {
@@ -29,10 +42,8 @@ std::string cxx_exception_text(const memory::AddressSpace &memory,
   const std::uint32_t types = memory.read32(information[2] + 12).value_or(0);
   const std::uint32_t first = memory.read32(types + 4).value_or(0);
   const std::uint32_t descriptor = memory.read32(first + 4).value_or(0);
-  const std::uint32_t message = memory.read32(information[1] + 4).value_or(0);
-  return std::format(" type {} message \"{}\"",
-                     memory.read_string(descriptor + 8).value_or("?"),
-                     memory.read_string(message).value_or("?"));
+  const std::string type = memory.read_string(descriptor + 8).value_or("?");
+  return std::format(" type {} message \"{}\"", type, thrown_message(memory, type, information[1]));
 }
 
 void raise_exception(abi::GuestCall &call, process::Process &process) {
