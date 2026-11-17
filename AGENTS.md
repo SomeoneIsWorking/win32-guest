@@ -12,3 +12,5 @@ says what is implemented.
   `process::Process`. Waitable object state changes only under `kernel::Dispatcher`.
 - Guest instruction gaps belong to x86port.
 - There is no test suite here; changes are proven in a consuming port's running product.
+
+- Per-operation cost metering is missing and needs building: Lucent `lucent::perf` scopes (`OperationMeter`) reporting the run-end lines of the re-harness `perf-units` skill.
