@@ -9,6 +9,7 @@
 #include <mutex>
 #include <optional>
 #include <span>
+#include <vector>
 
 namespace win32guest::kernel {
 
@@ -29,7 +30,7 @@ public:
 };
 
 // The one lock every waitable object's state changes under, so a wait on several objects sees and
-// takes them together, as WaitForMultipleObjects does.
+// takes them together, as WaitForMultipleObjects does. A change wakes only the waits it satisfies.
 class Dispatcher {
 public:
   struct Wait {
@@ -48,25 +49,34 @@ public:
   // Process exit: every wait, current and later, ends unsatisfied.
   void stop();
 
-  // Runs `change` under the lock, then wakes every waiter to look again.
+  // Runs `change` under the lock, then wakes each waiter the change satisfied.
   template <class Change> decltype(auto) change(Change &&change) {
     const std::lock_guard lock(mutex_);
-    const Notify notify{changed_};
-    return change(Held{});
+    const Held held;
+    const WakeSatisfied wake{*this, held};
+    return change(held);
   }
 
 private:
-  struct Notify {
-    std::condition_variable &changed;
-    ~Notify() {
-      changed.notify_all();
+  // One thread's wait in progress, woken on its own so a change wakes no thread it cannot release.
+  struct Waiter {
+    const Wait &wait;
+    std::condition_variable woken;
+  };
+
+  struct WakeSatisfied {
+    Dispatcher &dispatcher;
+    const Held &held;
+    ~WakeSatisfied() {
+      dispatcher.wake_satisfied(held);
     }
   };
 
   std::optional<std::size_t> satisfied(const Wait &wait, const Held &held) const;
+  void wake_satisfied(const Held &held);
 
   std::mutex mutex_;
-  std::condition_variable changed_;
+  std::vector<Waiter *> waiters_;
   bool stopped_ = false;
 };
 

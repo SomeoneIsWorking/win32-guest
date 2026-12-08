@@ -6,7 +6,7 @@
 | Run-time LoadLibrary with nested DllMain | verified | bifrost.dll loads d3dx9_43.dll from its DllMain |
 | Guest threads: CreateThread, ExitThread, suspension, thread attach and detach, one running at a time under the guest lock | partial | Borderlands 2 retail starts its 16-thread pool, and the workers block on their work events |
 | Heaps, TLS, critical sections and SRW locks with contention, InitOnceExecuteOnce, interlocked, SList | partial | what the Borderlands 2 boot has reached; condition variables missing |
-| Events, mutexes, semaphores, waits | partial | an infinite wait no other live thread can satisfy throws |
+| Events, mutexes, semaphores, waits; a change wakes only the waits it satisfies | partial | an infinite wait no other live thread can satisfy throws; Borderlands 2 retail boots to its title with its idle pool threads asleep (bl2 issue 0004) |
 | Structured exceptions: RaiseException, RtlUnwind | partial | MSVC SetThreadName's `__try/__except` resumes in its handler; CPU faults are not raised yet |
 | Processor topology (one group, node and package of single-thread cores), group affinity, GetProcessAffinityMask | partial | Borderlands 2's bifrost Concurrency Runtime reads the topology and starts its resource manager; caches are not reported |
 | Registered waits, thread pool timers and waits, each on a pool worker guest thread (`Threads::create_worker`) | partial | Borderlands 2's bifrost Concurrency Runtime registers its wait, timer and thread pool wait; thread pool work and timer queues missing |

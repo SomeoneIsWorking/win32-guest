@@ -1,5 +1,6 @@
 #include "win32guest/kernel/dispatcher.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 
 namespace win32guest::kernel {
@@ -21,10 +22,28 @@ std::optional<std::size_t> Dispatcher::satisfied(const Wait &wait, const Held &h
   return std::nullopt;
 }
 
+// Notified under the lock: a waiter's condition variable lives on its stack until it leaves wait().
+void Dispatcher::wake_satisfied(const Held &held) {
+  for (Waiter *waiter : waiters_) {
+    if (satisfied(waiter->wait, held)) {
+      waiter->woken.notify_one();
+    }
+  }
+}
+
 std::optional<std::size_t> Dispatcher::wait(const Wait &wait) {
   std::unique_lock lock(mutex_);
   const Held held;
   const auto deadline = wait.timeout ? std::optional(std::chrono::steady_clock::now() + *wait.timeout) : std::nullopt;
+  Waiter self{.wait = wait, .woken = {}};
+  waiters_.push_back(&self);
+  struct Leave {
+    std::vector<Waiter *> &waiters;
+    Waiter *self;
+    ~Leave() {
+      std::erase(waiters, self);
+    }
+  } const leave{waiters_, &self};
   for (;;) {
     if (const auto index = satisfied(wait, held)) {
       if (wait.all) {
@@ -43,25 +62,25 @@ std::optional<std::size_t> Dispatcher::wait(const Wait &wait) {
       if (!deadline) {
         throw std::runtime_error("an infinite wait no other guest thread can satisfy");
       }
-      changed_.wait_until(lock, *deadline, [&] {
+      self.woken.wait_until(lock, *deadline, [&] {
         return stopped_;
       });
       return std::nullopt;
     }
     if (deadline) {
-      changed_.wait_until(lock, *deadline);
+      self.woken.wait_until(lock, *deadline);
     } else {
-      changed_.wait(lock);
+      self.woken.wait(lock);
     }
   }
 }
 
 void Dispatcher::stop() {
-  {
-    const std::lock_guard lock(mutex_);
-    stopped_ = true;
+  const std::lock_guard lock(mutex_);
+  stopped_ = true;
+  for (Waiter *waiter : waiters_) {
+    waiter->woken.notify_one();
   }
-  changed_.notify_all();
 }
 
 } // namespace win32guest::kernel
