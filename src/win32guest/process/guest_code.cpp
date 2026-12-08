@@ -24,6 +24,11 @@ GuestCode::GuestCode(const X86pMem &memory, imports::ThunkTable &thunks, bool pr
   if (!engine_) {
     throw std::runtime_error(std::string("JIT engine: ") + reason.data());
   }
+  // Translations run with the host x87 at a Windows thread's control word, so the JIT's inline x87
+  // forms (exact only while the guest's word equals the host's) apply to the guest's threads.
+  if (x86p_jit_engine_set_host_state(engine_.get(), GuestThread::kX87Control, reason.data(), reason.size()) == 0) {
+    throw std::runtime_error(std::string("JIT host state: ") + reason.data());
+  }
   x86p_jit_engine_set_intercept(engine_.get(), intercept, &thunks_);
   x86p_jit_engine_set_boundary(engine_.get(), boundary, &thunks_);
   x86p_jit_engine_set_dispatch(engine_.get(), dispatch, nullptr);

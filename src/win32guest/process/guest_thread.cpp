@@ -29,8 +29,7 @@ constexpr std::uint32_t kTebProcessId = 0x20;
 constexpr std::uint32_t kTebThreadId = 0x24;
 constexpr std::uint32_t kTebPeb = 0x30;
 constexpr std::uint32_t kEndOfExceptionChain = 0xffffffff;
-// The FPU state Windows starts an x86 thread with: 53-bit x87 precision, every exception masked.
-constexpr std::uint16_t kThreadX87Control = 0x027f;
+// The SSE state Windows starts an x86 thread with: every exception masked (x87: GuestThread::kX87Control).
 constexpr std::uint32_t kThreadMxcsr = 0x1f80;
 
 } // namespace
@@ -78,7 +77,7 @@ GuestThread::GuestThread(Process &process, Shape shape) : process_(process), thu
     }
   }
   x86p_cpu_reset(&cpu_);
-  cpu_.x87.control = kThreadX87Control;
+  cpu_.x87.control = kX87Control;
   cpu_.mxcsr = kThreadMxcsr;
   cpu_.seg[kX86pSegFs] = kTebSelector;
   cpu_.fs_base = teb_;
