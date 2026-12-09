@@ -14,6 +14,7 @@
 namespace win32guest::kernel {
 
 class Dispatcher;
+struct Waiter;
 
 // Proof that the caller holds the dispatcher lock; only the dispatcher makes one.
 class Held {
@@ -27,6 +28,12 @@ public:
   [[nodiscard]] virtual bool signaled(const Held &held, std::uint32_t thread) const = 0;
   // A satisfied wait's effect: an auto-reset event resets, a mutex is owned, a semaphore counts down.
   virtual void acquire(const Held &held, std::uint32_t thread) = 0;
+
+private:
+  friend class Dispatcher;
+  // The waits in progress that include this object, under the dispatcher lock: a change to it tests
+  // only these.
+  std::vector<Waiter *> waiters_;
 };
 
 // The one lock every waitable object's state changes under, so a wait on several objects sees and
@@ -66,12 +73,6 @@ public:
   }
 
 private:
-  // One thread's wait in progress, woken on its own so a change wakes no thread it cannot release.
-  struct Waiter {
-    const Wait &wait;
-    std::condition_variable woken;
-  };
-
   struct WakeSatisfied {
     Dispatcher &dispatcher;
     const Held &held;
@@ -87,6 +88,12 @@ private:
   std::mutex mutex_;
   std::vector<Waiter *> waiters_;
   bool stopped_ = false;
+};
+
+// One thread's wait in progress, woken on its own so a change wakes no thread it cannot release.
+struct Waiter {
+  const Dispatcher::Wait &wait;
+  std::condition_variable woken;
 };
 
 } // namespace win32guest::kernel

@@ -24,10 +24,7 @@ std::optional<std::size_t> Dispatcher::satisfied(const Wait &wait, const Held &h
 
 // Notified under the lock: a waiter's condition variable lives on its stack until it leaves wait().
 void Dispatcher::wake_satisfied(const Held &held, const Waitable *changed) {
-  for (Waiter *waiter : waiters_) {
-    if (changed != nullptr && std::ranges::find(waiter->wait.objects, changed) == waiter->wait.objects.end()) {
-      continue;
-    }
+  for (Waiter *waiter : changed != nullptr ? changed->waiters_ : waiters_) {
     if (satisfied(waiter->wait, held)) {
       waiter->woken.notify_one();
     }
@@ -40,11 +37,17 @@ std::optional<std::size_t> Dispatcher::wait(const Wait &wait) {
   const auto deadline = wait.timeout ? std::optional(std::chrono::steady_clock::now() + *wait.timeout) : std::nullopt;
   Waiter self{.wait = wait, .woken = {}};
   waiters_.push_back(&self);
+  for (Waitable *object : wait.objects) {
+    object->waiters_.push_back(&self);
+  }
   struct Leave {
     std::vector<Waiter *> &waiters;
     Waiter *self;
     ~Leave() {
       std::erase(waiters, self);
+      for (Waitable *object : self->wait.objects) {
+        std::erase(object->waiters_, self);
+      }
     }
   } const leave{waiters_, &self};
   for (;;) {
