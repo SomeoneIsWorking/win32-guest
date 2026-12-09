@@ -158,8 +158,20 @@ GuestThread::StackBlock::~StackBlock() {
 }
 
 std::uint32_t GuestThread::call(std::uint32_t address, std::span<const std::uint32_t> args) {
+  return run_call(address, std::nullopt, args);
+}
+
+std::uint32_t GuestThread::call_member(std::uint32_t address, std::uint32_t self, std::span<const std::uint32_t> args) {
+  return run_call(address, self, args);
+}
+
+std::uint32_t
+GuestThread::run_call(std::uint32_t address, std::optional<std::uint32_t> self, std::span<const std::uint32_t> args) {
   memory::AddressSpace &space = process_.memory();
   const X86pCpu caller = cpu_;
+  if (self) {
+    cpu_.reg[kX86pEcx] = *self;
+  }
   for (auto arg = args.rbegin(); arg != args.rend(); ++arg) {
     cpu_.reg[kX86pEsp] -= 4;
     if (!space.write32(cpu_.reg[kX86pEsp], *arg)) {

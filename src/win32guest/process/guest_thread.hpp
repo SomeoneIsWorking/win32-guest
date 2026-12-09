@@ -51,6 +51,8 @@ public:
   // an unimplemented import; returns early, with EAX unspecified, when the process or the thread
   // asks to exit.
   std::uint32_t call(std::uint32_t address, std::span<const std::uint32_t> args);
+  // A guest __thiscall member function: call() with `self` in ECX.
+  std::uint32_t call_member(std::uint32_t address, std::uint32_t self, std::span<const std::uint32_t> args);
 
   // Guest stack below ESP holding a structure a service passes by address to call(); ESP is
   // restored when the block ends, before the service returns.
@@ -100,6 +102,9 @@ public:
   X86pJitDispatchResult run_override(const GuestOverride &entry, X86pCpu &cpu);
 
 private:
+  // call() and call_member(): ECX holds `self` when there is one.
+  std::uint32_t run_call(std::uint32_t address, std::optional<std::uint32_t> self, std::span<const std::uint32_t> args);
+
   X86pCpu cpu_{};
   Process &process_;
   imports::ThunkTable &thunks_;
