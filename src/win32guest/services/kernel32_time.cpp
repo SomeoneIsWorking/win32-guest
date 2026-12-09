@@ -7,7 +7,6 @@
 #include <array>
 #include <chrono>
 #include <stdexcept>
-#include <thread>
 #include <vector>
 
 namespace win32guest::services {
@@ -151,24 +150,25 @@ void get_times(abi::GuestCall &call, process::Process &process) {
   call.ret(1);
 }
 
-// Sleep(0) gives the rest of the slice to any thread that is ready, as Windows does.
-void pause(process::Process &process, std::uint32_t milliseconds) {
+// Sleep(0) gives the rest of the slice to any thread that is ready, as Windows does. A longer sleep is
+// a wait on no object, so process exit ends it as ExitProcess ends a sleeping thread.
+void pause(abi::GuestCall &call, process::Process &process, std::uint32_t milliseconds) {
   if (milliseconds == 0) {
     static_cast<void>(process.guest_lock().yield());
     return;
   }
-  const process::GuestLock::Released released(process.guest_lock());
-  std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds));
+  static_cast<void>(process.wait(
+      {.objects = {}, .all = false, .timeout = std::chrono::milliseconds(milliseconds), .thread = call.thread_id()}));
 }
 
 void sleep(abi::GuestCall &call, process::Process &process) {
-  pause(process, call.arg(0));
+  pause(call, process, call.arg(0));
   call.ret(0);
 }
 
 // No APC is ever queued to a guest thread, so an alertable sleep is an ordinary one.
 void sleep_ex(abi::GuestCall &call, process::Process &process) {
-  pause(process, call.arg(0));
+  pause(call, process, call.arg(0));
   call.ret(0);
 }
 
