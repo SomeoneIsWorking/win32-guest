@@ -14,7 +14,7 @@ std::optional<CapturedFrame> FrameCapture::next(std::chrono::milliseconds timeou
   const std::uint64_t seen = deliveries_;
   wanted_ = true;
   delivered_.wait_for(lock, timeout, [&] {
-    return deliveries_ != seen;
+    return deliveries_ != seen || closed_;
   });
   wanted_ = false;
   return std::exchange(frame_, std::nullopt);
@@ -29,6 +29,12 @@ void FrameCapture::deliver(std::optional<CapturedFrame> frame) {
   const std::lock_guard lock(mutex_);
   frame_ = std::move(frame);
   ++deliveries_;
+  delivered_.notify_all();
+}
+
+void FrameCapture::close() {
+  const std::lock_guard lock(mutex_);
+  closed_ = true;
   delivered_.notify_all();
 }
 

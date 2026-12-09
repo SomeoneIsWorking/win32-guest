@@ -22,13 +22,16 @@ class FrameCapture {
 public:
   // How many frames the guest has presented.
   [[nodiscard]] std::uint64_t presented() const;
-  // The next frame presented within `timeout`; empty when none is, or it cannot be read back.
+  // The next frame presented within `timeout`; empty when none is, when it cannot be read back, or
+  // once the guest has stopped.
   [[nodiscard]] std::optional<CapturedFrame> next(std::chrono::milliseconds timeout);
 
   // Present's side: whether a tool is waiting, then the frame it read for it, then the count.
   [[nodiscard]] bool wanted() const;
   void deliver(std::optional<CapturedFrame> frame);
   void count();
+  // The guest has stopped presenting: a tool waiting for a frame, and every later one, gets none at once.
+  void close();
 
 private:
   mutable std::mutex mutex_;
@@ -36,6 +39,7 @@ private:
   std::uint64_t presented_ = 0;
   std::uint64_t deliveries_ = 0;
   bool wanted_ = false;
+  bool closed_ = false;
   std::optional<CapturedFrame> frame_;
 };
 
