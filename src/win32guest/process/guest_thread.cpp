@@ -94,8 +94,12 @@ X86pJitDispatchResult GuestThread::service(X86pCpu &cpu) {
   if (cpu.eip == thunks_.return_address()) {
     return kX86pDispatchUnwind;
   }
-  if (const GuestOverride *entry = process_.overrides().enter(cpu.eip)) {
-    return run_override(*entry, cpu);
+  // An override is never in the thunk range, so an import call (nearly every dispatch) skips the
+  // override lookup.
+  if (!thunks_.contains(cpu.eip)) {
+    if (const GuestOverride *entry = process_.overrides().enter(cpu.eip)) {
+      return run_override(*entry, cpu);
+    }
   }
   imports::Thunk *thunk = thunks_.at(cpu.eip);
   abi::GuestCall call(cpu, process_.memory());
