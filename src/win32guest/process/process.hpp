@@ -73,6 +73,8 @@ struct ProcessOptions {
   bool hidden_windows = false;
   // The JIT counts each guest block entry; GuestCode::report() logs the hottest.
   bool profile_blocks = false;
+  // GuestCode writes /tmp/perf-<pid>.map, so perf charges translated code to guest blocks.
+  bool perf_map = false;
   // The port's own service state, one object per concern.
   std::vector<std::unique_ptr<HostExtension>> extensions;
   // Host code owning guest functions of modules the port has verified (GuestOverride).

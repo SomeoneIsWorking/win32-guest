@@ -50,7 +50,7 @@ Process::Process(const image::ImageFile &executable, const imports::Catalog &cat
       current_directory_(executable_path_.substr(0, executable_path_.rfind('\\'))), heaps_(space_),
       environment_(options.environment), desktop_(options.screen_width, options.screen_height),
       host_windows_(options.hidden_windows), thunks_(space_, catalog),
-      code_(space_.memory(), thunks_, overrides_, options.profile_blocks),
+      code_(space_.memory(), thunks_, overrides_, {.profile = options.profile_blocks, .perf_map = options.perf_map}),
       loader_(space_, search_directories(executable, options), options.host_modules, thunks_),
       executable_(loader_.load_executable(executable)), peb_(make_peb(space_, executable_, heaps_.process_heap())),
       static_tls_(space_, mapped_images(loader_)), extensions_(std::move(options.extensions)), threads_(*this) {

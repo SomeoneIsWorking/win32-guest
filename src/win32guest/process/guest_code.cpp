@@ -4,7 +4,11 @@
 
 #include <lucent/log.h>
 
+#include <unistd.h>
+
 #include <array>
+#include <cstdint>
+#include <format>
 #include <stdexcept>
 
 namespace win32guest::process {
@@ -18,7 +22,10 @@ constexpr std::uint32_t kReportedBlocks = 40;
 
 } // namespace
 
-GuestCode::GuestCode(const X86pMem &memory, imports::ThunkTable &thunks, const GuestOverrides &overrides, bool profile)
+GuestCode::GuestCode(const X86pMem &memory,
+                     imports::ThunkTable &thunks,
+                     const GuestOverrides &overrides,
+                     Diagnostics diagnostics)
     : thunks_(thunks), overrides_(overrides) {
   std::array<char, kReasonBytes> reason{};
   engine_.reset(x86p_jit_engine_create(&memory, kCodeBytes, kCacheBlocks, reason.data(), reason.size()));
@@ -36,9 +43,28 @@ GuestCode::GuestCode(const X86pMem &memory, imports::ThunkTable &thunks, const G
   if (x86p_jit_engine_set_run_stop(engine_.get(), run_stop, reason.data(), reason.size()) == 0) {
     throw std::runtime_error(std::string("JIT run stop: ") + reason.data());
   }
-  if (profile && x86p_jit_engine_set_profile(engine_.get(), 1, kProfiledBlocks, reason.data(), reason.size()) == 0) {
+  if (diagnostics.profile &&
+      x86p_jit_engine_set_profile(engine_.get(), 1, kProfiledBlocks, reason.data(), reason.size()) == 0) {
     throw std::runtime_error(std::string("JIT profile: ") + reason.data());
   }
+  if (diagnostics.perf_map) {
+    const std::string path = std::format("/tmp/perf-{}.map", ::getpid());
+    perf_map_.reset(std::fopen(path.c_str(), "w"));
+    if (!perf_map_) {
+      throw std::runtime_error("cannot write " + path);
+    }
+    x86p_jit_engine_set_translate_watch(engine_.get(), translated, this);
+    lucent::info("jit", "perf map {}", path);
+  }
+}
+
+// One line per translation; perf keeps the last range at an address, as a reused range needs.
+void GuestCode::translated(void *user, std::uint32_t guest_eip, const void *host, std::size_t host_bytes) {
+  std::FILE *file = static_cast<GuestCode *>(user)->perf_map_.get();
+  const std::string line =
+      std::format("{:x} {:x} guest_{:08x}\n", reinterpret_cast<std::uintptr_t>(host), host_bytes, guest_eip);
+  static_cast<void>(std::fputs(line.c_str(), file));
+  static_cast<void>(std::fflush(file));
 }
 
 X86pJitRunStatus GuestCode::run(X86pCpu &cpu, GuestThread &thread, std::uint64_t steps, std::string &reason) {

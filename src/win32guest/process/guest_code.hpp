@@ -6,7 +6,9 @@
 #include "cpu.h"
 #include "jit_engine.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <memory>
 #include <string>
 
@@ -19,9 +21,18 @@ class GuestThread;
 // them.
 class GuestCode {
 public:
-  // `profile` counts each block entry, for report(); it turns block chaining off.
+  struct Diagnostics {
+    // Counts each block entry, for report(); it turns block chaining off.
+    bool profile = false;
+    // Writes each translation's host range and guest address to /tmp/perf-<pid>.map, where perf
+    // reads symbols for anonymous code: a sample in translated code is charged to its guest block.
+    bool perf_map = false;
+  };
   // The JIT stops at every thunk and every override, and the thread's dispatch runs them.
-  GuestCode(const X86pMem &memory, imports::ThunkTable &thunks, const GuestOverrides &overrides, bool profile);
+  GuestCode(const X86pMem &memory,
+            imports::ThunkTable &thunks,
+            const GuestOverrides &overrides,
+            Diagnostics diagnostics);
 
   // Runs `thread` from `cpu` for at most `steps` block entries.
   X86pJitRunStatus run(X86pCpu &cpu, GuestThread &thread, std::uint64_t steps, std::string &reason);
@@ -37,6 +48,7 @@ private:
     }
   };
 
+  static void translated(void *user, std::uint32_t guest_eip, const void *host, std::size_t host_bytes);
   static int intercept(const X86pCpu *cpu, void *user, void *run_user);
   static int boundary(std::uint32_t eip, void *user);
   static std::uint32_t run_stop(void *run_user);
@@ -48,6 +60,12 @@ private:
   imports::ThunkTable &thunks_;
   const GuestOverrides &overrides_;
   std::unique_ptr<X86pJitEngine, EngineDeleter> engine_;
+  struct FileCloser {
+    void operator()(std::FILE *file) const {
+      static_cast<void>(std::fclose(file));
+    }
+  };
+  std::unique_ptr<std::FILE, FileCloser> perf_map_;
 };
 
 } // namespace win32guest::process
