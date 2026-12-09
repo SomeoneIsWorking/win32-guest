@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <format>
 #include <stdexcept>
 
 namespace win32guest::process {
@@ -49,7 +50,7 @@ Process::Process(const image::ImageFile &executable, const imports::Catalog &cat
       current_directory_(executable_path_.substr(0, executable_path_.rfind('\\'))), heaps_(space_),
       environment_(options.environment), desktop_(options.screen_width, options.screen_height),
       host_windows_(options.hidden_windows), thunks_(space_, catalog),
-      code_(space_.memory(), thunks_, options.profile_blocks),
+      code_(space_.memory(), thunks_, overrides_, options.profile_blocks),
       loader_(space_, search_directories(executable, options), options.host_modules, thunks_),
       executable_(loader_.load_executable(executable)), peb_(make_peb(space_, executable_, heaps_.process_heap())),
       static_tls_(space_, mapped_images(loader_)), extensions_(std::move(options.extensions)), threads_(*this) {
@@ -64,6 +65,25 @@ Process::Process(const image::ImageFile &executable, const imports::Catalog &cat
   }
   command_line_ansi_ = store(*ansi);
   command_line_wide_ = store(*utf16);
+  for (GuestOverride &entry : options.overrides) {
+    add_override(std::move(entry));
+  }
+}
+
+void Process::add_override(GuestOverride entry) {
+  for (const auto &module : loader_.modules()) {
+    if (!lucent::text::ascii_iequals(module->name(), entry.module)) {
+      continue;
+    }
+    if (entry.address < module->base() || entry.address - module->base() >= module->size()) {
+      throw std::invalid_argument(
+          std::format("override {} at {:#010x} lies outside {}", entry.name, entry.address, entry.module));
+    }
+    code_.forget(entry.address);
+    overrides_.add(std::move(entry));
+    return;
+  }
+  throw std::invalid_argument(std::format("override {}: module {} is not mapped", entry.name, entry.module));
 }
 
 std::uint32_t Process::store(std::string_view bytes) {

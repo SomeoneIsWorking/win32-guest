@@ -21,6 +21,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `process/guest_thread` | one guest thread: CPU (Windows FPU start state), stack, TEB, its ExitThread request; nested host-to-guest calls, with structures a service passes on the guest stack (`StackBlock`), yielding the guest lock when a run budget is spent | `process::GuestThread::call` |
 | `process/threads` | the guest threads: the main thread, CreateThread's host threads and thread pool workers with thread attach and detach, suspension, the join at process exit | `process::Threads` |
 | `process/structured_exceptions` | x86 SEH over the FS:[0] chain: RaiseException dispatch with its state on the guest stack, handler returns, RtlUnwind | `process::StructuredExceptions` |
+| `process/guest_overrides` | host code owning a guest function from its entry address, as a port names it in `ProcessOptions::overrides`; the dispatch beside the thunks (`GuestThread::run_override`) | `process::GuestOverride`, `process::GuestOverrides` |
 | `process/host_extension` | the port's own service state, handed over in `ProcessOptions::extensions` and found by type | `process::HostExtension`, `Process::extension` |
 | `process/process` | one process: composition of every owner, the PEB, the command line, DllMain process and thread attach, the entry point, a thread's blocking wait, exit and the first thread failure | `process::Process` |
 | `process/environment`, `process/tls_indices` | the environment block; TLS slot allocation | `process::Environment`, `process::TlsIndices` |

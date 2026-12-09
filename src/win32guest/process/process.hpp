@@ -21,6 +21,7 @@
 #include "win32guest/process/environment.hpp"
 #include "win32guest/process/guest_code.hpp"
 #include "win32guest/process/guest_lock.hpp"
+#include "win32guest/process/guest_overrides.hpp"
 #include "win32guest/process/guest_thread.hpp"
 #include "win32guest/process/host_extension.hpp"
 #include "win32guest/process/static_tls.hpp"
@@ -74,6 +75,8 @@ struct ProcessOptions {
   bool profile_blocks = false;
   // The port's own service state, one object per concern.
   std::vector<std::unique_ptr<HostExtension>> extensions;
+  // Host code owning guest functions of modules the port has verified (GuestOverride).
+  std::vector<GuestOverride> overrides;
 };
 
 // One guest Win32 process: its address space, import thunks, mapped modules, process environment
@@ -116,6 +119,9 @@ public:
   }
   [[nodiscard]] GuestCode &code() {
     return code_;
+  }
+  [[nodiscard]] GuestOverrides &overrides() {
+    return overrides_;
   }
   // Held by the running guest thread; a service that blocks releases it (GuestLock::Released).
   [[nodiscard]] GuestLock &guest_lock() {
@@ -277,6 +283,8 @@ public:
 
 private:
   std::uint32_t store(std::string_view bytes);
+  // Checks `entry`'s address lies in the mapped module it names, then installs it.
+  void add_override(GuestOverride entry);
   std::uint32_t store(std::u16string_view units);
   std::uint32_t store_bytes(std::span<const std::uint8_t> data);
   // Runs the TLS callbacks and DllMain for process attach of every mapped guest DLL not yet
@@ -321,6 +329,7 @@ private:
   com::Apartments apartments_;
   registry::Registry registry_;
   imports::ThunkTable thunks_;
+  GuestOverrides overrides_;
   GuestCode code_;
   GuestLock guest_lock_;
   loader::ModuleLoader loader_;

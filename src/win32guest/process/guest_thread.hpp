@@ -2,6 +2,7 @@
 
 #include "win32guest/imports/thunk_table.hpp"
 #include "win32guest/memory/address_space.hpp"
+#include "win32guest/process/guest_overrides.hpp"
 
 #include "cpu.h"
 #include "jit_engine.h"
@@ -95,6 +96,8 @@ public:
   }
   // GuestCode's dispatch for this thread: the host service at a thunk, or the end of a call.
   X86pJitDispatchResult service(X86pCpu &cpu);
+  // The dispatch at an overridden address: the handler, then the return unless it transferred.
+  X86pJitDispatchResult run_override(const GuestOverride &entry, X86pCpu &cpu);
 
 private:
   X86pCpu cpu_{};

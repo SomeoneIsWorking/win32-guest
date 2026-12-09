@@ -18,7 +18,8 @@ constexpr std::uint32_t kReportedBlocks = 40;
 
 } // namespace
 
-GuestCode::GuestCode(const X86pMem &memory, imports::ThunkTable &thunks, bool profile) : thunks_(thunks) {
+GuestCode::GuestCode(const X86pMem &memory, imports::ThunkTable &thunks, const GuestOverrides &overrides, bool profile)
+    : thunks_(thunks), overrides_(overrides) {
   std::array<char, kReasonBytes> reason{};
   engine_.reset(x86p_jit_engine_create(&memory, kCodeBytes, kCacheBlocks, reason.data(), reason.size()));
   if (!engine_) {
@@ -29,8 +30,8 @@ GuestCode::GuestCode(const X86pMem &memory, imports::ThunkTable &thunks, bool pr
   if (x86p_jit_engine_set_host_state(engine_.get(), GuestThread::kX87Control, reason.data(), reason.size()) == 0) {
     throw std::runtime_error(std::string("JIT host state: ") + reason.data());
   }
-  x86p_jit_engine_set_intercept(engine_.get(), intercept, &thunks_);
-  x86p_jit_engine_set_boundary(engine_.get(), boundary, &thunks_);
+  x86p_jit_engine_set_intercept(engine_.get(), intercept, this);
+  x86p_jit_engine_set_boundary(engine_.get(), boundary, this);
   x86p_jit_engine_set_dispatch(engine_.get(), dispatch, nullptr);
   if (x86p_jit_engine_set_run_stop(engine_.get(), run_stop, reason.data(), reason.size()) == 0) {
     throw std::runtime_error(std::string("JIT run stop: ") + reason.data());
@@ -70,12 +71,16 @@ void GuestCode::report() const {
   }
 }
 
+void GuestCode::forget(std::uint32_t address) {
+  x86p_jit_engine_invalidate(engine_.get(), address, address + 1);
+}
+
 int GuestCode::intercept(const X86pCpu *cpu, void *user, void * /*run_user*/) {
-  return static_cast<imports::ThunkTable *>(user)->contains(cpu->eip) ? 1 : 0;
+  return static_cast<const GuestCode *>(user)->stops_at(cpu->eip) ? 1 : 0;
 }
 
 int GuestCode::boundary(std::uint32_t eip, void *user) {
-  return static_cast<imports::ThunkTable *>(user)->contains(eip) ? 1 : 0;
+  return static_cast<const GuestCode *>(user)->stops_at(eip) ? 1 : 0;
 }
 
 std::uint32_t GuestCode::run_stop(void *run_user) {

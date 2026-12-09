@@ -94,6 +94,9 @@ X86pJitDispatchResult GuestThread::service(X86pCpu &cpu) {
   if (cpu.eip == thunks_.return_address()) {
     return kX86pDispatchUnwind;
   }
+  if (const GuestOverride *entry = process_.overrides().enter(cpu.eip)) {
+    return run_override(*entry, cpu);
+  }
   imports::Thunk *thunk = thunks_.at(cpu.eip);
   abi::GuestCall call(cpu, process_.memory());
   try {
@@ -120,6 +123,22 @@ X86pJitDispatchResult GuestThread::service(X86pCpu &cpu) {
     stop_reason_ = thunk == nullptr || thunk->service == nullptr
                        ? failure.what()
                        : std::format("{}!{}: {}", thunk->dll, thunk->symbol, failure.what());
+    return kX86pDispatchUnwind;
+  }
+  return process_.exit_requested() || exiting() ? kX86pDispatchUnwind : kX86pDispatchContinue;
+}
+
+X86pJitDispatchResult GuestThread::run_override(const GuestOverride &entry, X86pCpu &cpu) {
+  abi::GuestCall call(cpu, process_.memory());
+  try {
+    const std::uint32_t return_address = call.return_address();
+    entry.handler(call, process_);
+    if (!call.transferred()) {
+      cpu.eip = return_address;
+      cpu.reg[kX86pEsp] += 4 + std::uint32_t{entry.stdcall_arguments} * 4;
+    }
+  } catch (const std::exception &failure) {
+    stop_reason_ = std::format("{}!{}: {}", entry.module, entry.name, failure.what());
     return kX86pDispatchUnwind;
   }
   return process_.exit_requested() || exiting() ? kX86pDispatchUnwind : kX86pDispatchContinue;
