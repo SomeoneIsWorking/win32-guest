@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cstring>
 #include <iterator>
 #include <system_error>
 
@@ -354,6 +355,9 @@ bool AddressSpace::write(std::uint32_t address, std::span<const std::uint8_t> by
   return x86p_mem_write_bytes(&memory_, address, bytes.data(), static_cast<std::uint32_t>(bytes.size())) == 1;
 }
 
+// Reads are direct loads from the flat host mapping once the pages are committed, which is the
+// whole of the access check. Writes go through x86port, whose write observer drops the translations
+// of code they overwrite.
 bool AddressSpace::read(std::uint32_t address, std::span<std::uint8_t> bytes) const {
   if (bytes.empty()) {
     return true;
@@ -361,14 +365,16 @@ bool AddressSpace::read(std::uint32_t address, std::span<std::uint8_t> bytes) co
   if (!committed(address, static_cast<std::uint32_t>(bytes.size()))) {
     return false;
   }
-  return x86p_mem_read_bytes(&memory_, address, bytes.data(), static_cast<std::uint32_t>(bytes.size())) == 1;
+  std::memcpy(bytes.data(), host_ + address, bytes.size());
+  return true;
 }
 
 std::optional<std::uint32_t> AddressSpace::read32(std::uint32_t address) const {
   std::uint32_t value = 0;
-  if (!committed(address, 4) || x86p_mem_read(&memory_, address, 4, &value) != 1) {
+  if (!committed(address, 4)) {
     return std::nullopt;
   }
+  std::memcpy(&value, host_ + address, sizeof value);
   return value;
 }
 
@@ -380,10 +386,10 @@ bool AddressSpace::zero(GuestRange range) const {
 std::optional<std::string> AddressSpace::read_string(std::uint32_t address) const {
   std::string text;
   for (std::uint32_t i = 0; i < kStringLimit; ++i) {
-    std::uint32_t byte = 0;
-    if (!committed(address + i, 1) || x86p_mem_read(&memory_, address + i, 1, &byte) != 1) {
+    if (!committed(address + i, 1)) {
       return std::nullopt;
     }
+    const std::uint8_t byte = host_[address + i];
     if (byte == 0) {
       return text;
     }
@@ -395,10 +401,11 @@ std::optional<std::string> AddressSpace::read_string(std::uint32_t address) cons
 std::optional<std::u16string> AddressSpace::read_wide_string(std::uint32_t address) const {
   std::u16string text;
   for (std::uint32_t i = 0; i < kStringLimit; ++i) {
-    std::uint32_t unit = 0;
-    if (!committed(address + i * 2, 2) || x86p_mem_read(&memory_, address + i * 2, 2, &unit) != 1) {
+    if (!committed(address + i * 2, 2)) {
       return std::nullopt;
     }
+    std::uint16_t unit = 0;
+    std::memcpy(&unit, host_ + address + i * 2, sizeof unit);
     if (unit == 0) {
       return text;
     }
