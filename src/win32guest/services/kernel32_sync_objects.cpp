@@ -96,7 +96,7 @@ void change_event(abi::GuestCall &call, process::Process &process, bool signal) 
     call.ret(0);
     return;
   }
-  process.dispatcher().change([&](const kernel::Held &held) {
+  process.dispatcher().change(*event, [&](const kernel::Held &held) {
     if (signal) {
       event->set(held);
     } else {
@@ -148,7 +148,7 @@ void release_mutex(abi::GuestCall &call, process::Process &process) {
     return;
   }
   const std::uint32_t thread = call.thread_id();
-  if (!process.dispatcher().change([&](const kernel::Held &held) {
+  if (!process.dispatcher().change(*mutex, [&](const kernel::Held &held) {
         return mutex->release(held, thread);
       })) {
     call.set_last_error(kErrorNotOwner);
@@ -191,7 +191,7 @@ void release_semaphore(abi::GuestCall &call, process::Process &process) {
     return;
   }
   const auto count = static_cast<std::int32_t>(call.arg(1));
-  const auto previous = process.dispatcher().change([&](const kernel::Held &held) {
+  const auto previous = process.dispatcher().change(*semaphore, [&](const kernel::Held &held) {
     return semaphore->release(held, count);
   });
   if (!previous) {

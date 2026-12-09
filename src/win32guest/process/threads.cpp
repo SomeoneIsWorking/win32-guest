@@ -114,7 +114,7 @@ void Threads::body(Record &record, const Routine &routine) {
   // A thread the process exit ended takes the process's exit code, as on Windows.
   code = process_.exit_code().value_or(code);
   lucent::info("threads", "thread {:#x} exited with {:#x}", thread.id(), code);
-  process_.dispatcher().change([&](const kernel::Held &held) {
+  process_.dispatcher().change(*record.object, [&](const kernel::Held &held) {
     record.object->exit(held, code);
   });
   --live_;

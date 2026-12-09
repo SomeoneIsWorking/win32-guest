@@ -32,7 +32,7 @@ constexpr std::uint32_t kInvalidHandleValue = 0xffffffff;
 constexpr std::int64_t kFileTimeUnitsPerMillisecond = 10'000;
 
 void signal(Process &process, kernel::Event &event) {
-  process.dispatcher().change([&](const kernel::Held &held) {
+  process.dispatcher().change(event, [&](const kernel::Held &held) {
     event.set(held);
   });
 }
@@ -143,7 +143,7 @@ protected:
   // The callback's leading arguments are the instance, the context and the item.
   template <std::size_t Extra>
   void invoke(Process &process, GuestThread &thread, std::array<std::uint32_t, Extra> extra) {
-    process.dispatcher().change([&](const kernel::Held &held) {
+    process.dispatcher().change(idle_, [&](const kernel::Held &held) {
       idle_.reset(held);
     });
     std::array<std::uint32_t, 3 + Extra> args{thread.id(), callback_.context, handle_};

@@ -53,7 +53,15 @@ public:
   template <class Change> decltype(auto) change(Change &&change) {
     const std::lock_guard lock(mutex_);
     const Held held;
-    const WakeSatisfied wake{*this, held};
+    const WakeSatisfied wake{*this, held, nullptr};
+    return change(held);
+  }
+  // The same for a change to `object` alone: only the waits that include it are checked, so a
+  // change to one critical section does not test every idle thread's wait.
+  template <class Change> decltype(auto) change(const Waitable &object, Change &&change) {
+    const std::lock_guard lock(mutex_);
+    const Held held;
+    const WakeSatisfied wake{*this, held, &object};
     return change(held);
   }
 
@@ -67,13 +75,14 @@ private:
   struct WakeSatisfied {
     Dispatcher &dispatcher;
     const Held &held;
+    const Waitable *changed; // null: any object may have changed
     ~WakeSatisfied() {
-      dispatcher.wake_satisfied(held);
+      dispatcher.wake_satisfied(held, changed);
     }
   };
 
   std::optional<std::size_t> satisfied(const Wait &wait, const Held &held) const;
-  void wake_satisfied(const Held &held);
+  void wake_satisfied(const Held &held, const Waitable *changed);
 
   std::mutex mutex_;
   std::vector<Waiter *> waiters_;

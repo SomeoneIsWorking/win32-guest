@@ -23,7 +23,7 @@ constexpr std::uint32_t kCriticalSectionBytes = 0x18;
 // thread holds it.
 void acquire(abi::GuestCall &call, process::Process &process, kernel::Waitable &object) {
   const std::uint32_t self = call.thread_id();
-  const bool taken = process.dispatcher().change([&](const kernel::Held &held) {
+  const bool taken = process.dispatcher().change(object, [&](const kernel::Held &held) {
     if (!object.signaled(held, self)) {
       return false;
     }
@@ -38,7 +38,7 @@ void acquire(abi::GuestCall &call, process::Process &process, kernel::Waitable &
 
 bool try_acquire(abi::GuestCall &call, process::Process &process, kernel::Waitable &object) {
   const std::uint32_t self = call.thread_id();
-  return process.dispatcher().change([&](const kernel::Held &held) {
+  return process.dispatcher().change(object, [&](const kernel::Held &held) {
     if (!object.signaled(held, self)) {
       return false;
     }
@@ -102,7 +102,7 @@ void leave_critical_section(abi::GuestCall &call, process::Process &process) {
   const std::uint32_t section = call.arg(0);
   const auto mutex = process.critical_sections().at(section);
   const std::uint32_t self = call.thread_id();
-  if (!process.dispatcher().change([&](const kernel::Held &held) {
+  if (!process.dispatcher().change(*mutex, [&](const kernel::Held &held) {
         return mutex->release(held, self);
       })) {
     throw std::runtime_error(std::format("LeaveCriticalSection({:#010x}) by a thread that does not own it", section));
