@@ -1,10 +1,13 @@
 #pragma once
 
 #include <cstdint>
+#include <ctime>
 #include <filesystem>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace win32guest::files {
@@ -24,6 +27,8 @@ struct HostPath {
 
 // Guest Windows paths to host paths and back, through drive mounts. Guest paths compare
 // case-insensitively, so a component is matched against the host directory whatever its case.
+// Directory listings for those matches are kept while the directory's modification time stays
+// the same, so repeated lookups of missing files do not re-read their directory.
 class PathMap {
 public:
   explicit PathMap(std::vector<Mount> mounts);
@@ -36,7 +41,22 @@ public:
   [[nodiscard]] std::uint32_t drives() const;
 
 private:
+  // A host directory's entry names by their lower-case form, read at `read` while its
+  // modification time was `modified`.
+  struct Listing {
+    std::timespec modified;
+    std::timespec read;
+    std::unordered_map<std::string, std::string> names;
+  };
+
+  // The host entry in `directory` named `component` in any case, or nothing when there is none
+  // or `directory` is missing.
+  std::optional<std::filesystem::path> match(const std::filesystem::path &directory,
+                                             const std::string &component) const;
+
   std::vector<Mount> mounts_;
+  mutable std::mutex listings_mutex_;
+  mutable std::unordered_map<std::string, Listing> listings_;
 };
 
 } // namespace win32guest::files
