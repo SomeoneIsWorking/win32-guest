@@ -23,7 +23,8 @@ ResolvedPath resolve_path(abi::GuestCall &call, process::Process &process, unsig
       wide_strings ? utf8_from_wide(call.wide_string_arg(index)) : utf8_from_ansi(call.string_arg(index));
   std::string guest = process.full_guest_path(text);
   auto host = process.paths().host_path(guest);
-  return {std::move(guest), std::move(host)};
+  const bool above = !host && process.paths().above_mount(guest);
+  return {.guest = std::move(guest), .host = std::move(host), .above_mount = above};
 }
 
 std::uint32_t missing_error(const ResolvedPath &path) {
@@ -45,6 +46,10 @@ bool may_write(abi::GuestCall &call, const ResolvedPath &path, std::string_view 
 
 std::optional<files::HostFile::Stat> path_status(abi::GuestCall &call, const ResolvedPath &path) {
   files::HostFile::Stat stat{};
+  if (path.above_mount) {
+    stat.directory = true;
+    return stat;
+  }
   const int error = path.host ? files::HostFile::stat(path.host->path, stat) : ENOENT;
   if (error != 0) {
     call.set_last_error(error == ENOENT ? missing_error(path) : files::win32_error(error));

@@ -113,6 +113,27 @@ std::optional<HostPath> PathMap::host_path(std::string_view guest) const {
   return std::nullopt;
 }
 
+bool PathMap::above_mount(std::string_view guest) const {
+  const std::vector<std::string> parts = components(guest);
+  if (parts.empty()) {
+    return false;
+  }
+  for (const Mount &mount : mounts_) {
+    const std::vector<std::string> root = components(mount.guest_root);
+    if (parts.size() >= root.size()) {
+      continue;
+    }
+    bool inside = true;
+    for (std::size_t i = 0; i < parts.size() && inside; ++i) {
+      inside = lucent::text::ascii_iequals(parts[i], root[i]);
+    }
+    if (inside) {
+      return true;
+    }
+  }
+  return false;
+}
+
 std::uint32_t PathMap::drives() const {
   std::uint32_t found = 0;
   for (const Mount &mount : mounts_) {

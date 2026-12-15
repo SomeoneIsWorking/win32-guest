@@ -27,6 +27,10 @@ void fail(abi::GuestCall &call, std::uint32_t error) {
 void create_directory(abi::GuestCall &call, process::Process &process, bool wide_strings) {
   const ResolvedPath path = resolve_path(call, process, 0, wide_strings);
   std::error_code error;
+  if (path.above_mount) {
+    fail(call, kErrorAlreadyExists);
+    return;
+  }
   if (!path.host || !std::filesystem::is_directory(path.host->path.parent_path(), error)) {
     fail(call, kErrorPathNotFound);
     return;

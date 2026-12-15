@@ -37,6 +37,10 @@ public:
   // when no mount holds it. A missing final component is kept as written, so files can be created.
   [[nodiscard]] std::optional<HostPath> host_path(std::string_view guest) const;
   [[nodiscard]] std::optional<std::string> guest_path(const std::filesystem::path &host) const;
+  // Whether `guest` names a directory above a mount's root, as `C:\` and `C:\Users` are above
+  // `C:\Users\Player`. Windows has those directories, so the guest sees them as existing and
+  // read-only, holding nothing but the way down to the mount.
+  [[nodiscard]] bool above_mount(std::string_view guest) const;
   // The drive letters a mount sits on, as GetLogicalDrives: bit 0 is A.
   [[nodiscard]] std::uint32_t drives() const;
 

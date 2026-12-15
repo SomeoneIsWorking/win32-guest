@@ -15,10 +15,12 @@ namespace win32guest::services {
 inline constexpr std::uint32_t kAttributeReadonly = 0x01;
 
 // A file service's path argument, made absolute against the current directory, and the host path
-// it names; `host` is empty when no mount holds it.
+// it names; `host` is empty when no mount holds it. `above_mount` is set for a directory above a
+// mount's root (files::PathMap::above_mount), which exists for the guest though no mount holds it.
 struct ResolvedPath {
   std::string guest;
   std::optional<files::HostPath> host;
+  bool above_mount = false;
 };
 [[nodiscard]] ResolvedPath
 resolve_path(abi::GuestCall &call, process::Process &process, unsigned index, bool wide_strings);
