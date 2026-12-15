@@ -57,7 +57,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `net/winhttp_handles` | WinHTTP session, connection and request handles and a request's state: sent, body arriving, answered, read | `net::HttpSession`, `net::HttpRequest` |
 | `text/caseless` | Windows's caseless name order (environment variables, registry names) | `text::CaselessLess` |
 | `text/code_page` | code pages 1252, 437 and UTF-8 to and from UTF-16 | `text::to_utf16`, `text::from_utf16` |
-| `time/` | the process clock (file time, 10 MHz counter, ticks); SYSTEMTIME and the host time zone offset | `time::GuestClock`, `time::to_system_time` |
+| `time/` | the process clock (file time, 10 MHz counter, ticks), whose counters stand still while a host pause scope holds the guest (`LUCENT_DEBUG=time` logs each pause); SYSTEMTIME and the host time zone offset | `time::GuestClock`, `time::GuestClock::Pause`, `time::to_system_time` |
 | `user/desktop`, `user/geometry` | the one monitor (its HMONITOR and rectangle, which is also the work area), the cursor position and the accessibility shortcut settings; POINT and RECT | `user::Desktop`, `user::Rect` |
 | `user/user_handles` | USER handles (HWND, HICON, HCURSOR), a namespace apart from kernel handles | `user::UserHandles` |
 | `user/icons` | LoadIcon and LoadCursor's shared handles, one per resource or stock ID | `user::Icons` |

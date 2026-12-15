@@ -10,7 +10,9 @@ class Process;
 // over the guest. It runs on the main thread inside the guest's message retrieval, with the guest
 // lock held, so no guest thread runs until it returns: a filter that runs its own event loop pauses
 // the guest for as long as it does, and releases the guest lock (GuestLock::Released) only for what
-// it wants the guest to finish first, such as a frame to present. The port hands it over in
+// it wants the guest to finish first, such as a frame to present. A filter that holds the guest for
+// longer than a moment pauses its clock too (time::GuestClock::Pause on Process::clock()), so the
+// guest measures no time across it. The port hands it over in
 // ProcessOptions::host_event_filters.
 class HostEventFilter {
 public:

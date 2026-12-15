@@ -244,6 +244,10 @@ public:
   [[nodiscard]] const time::GuestClock &clock() const {
     return clock_;
   }
+  // The guest clock, for a host that pauses it (GuestClock::Pause).
+  [[nodiscard]] time::GuestClock &clock() {
+    return clock_;
+  }
   [[nodiscard]] const files::PathMap &paths() const {
     return paths_;
   }
