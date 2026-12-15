@@ -3,10 +3,12 @@
 #include "win32guest/abi/hresults.hpp"
 #include "win32guest/com/guid.hpp"
 #include "win32guest/process/process.hpp"
+#include "win32guest/services/dsound.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 
 #include <lucent/log.h>
 
+#include <algorithm>
 #include <array>
 #include <format>
 #include <random>
@@ -85,9 +87,21 @@ void string_from_guid2(abi::GuestCall &call, process::Process & /*process*/) {
   call.ret(copied.truncated ? 0 : copied.length + 1);
 }
 
-// (CLSID, outer, context, IID, out). The process has no class registry, so every class is one
-// Windows reports as not registered.
-void co_create_instance(abi::GuestCall &call, process::Process & /*process*/) {
+// A COM class host services implement: its CLSID and the constructor that answers the IID asked
+// for, storing the new object and returning the HRESULT.
+struct HostClass {
+  com::Guid clsid;
+  std::uint32_t (*create)(process::Process &process, const com::Guid &iid, std::uint32_t &object);
+};
+
+constexpr std::array kHostClasses{
+    HostClass{kClsidDirectSound8, create_direct_sound},
+    HostClass{kClsidDirectSound, create_direct_sound},
+};
+
+// (CLSID, outer, context, IID, out). The process has no class registry: the classes host services
+// implement are made here, and every other class is one Windows reports as not registered.
+void co_create_instance(abi::GuestCall &call, process::Process &process) {
   const auto clsid = com::load_guid(call.memory(), call.arg(0));
   const auto iid = com::load_guid(call.memory(), call.arg(3));
   if (!clsid || !iid || call.arg(4) == 0) {
@@ -95,8 +109,28 @@ void co_create_instance(abi::GuestCall &call, process::Process & /*process*/) {
     return;
   }
   store32(call.memory(), call.arg(4), 0);
-  lucent::warn("com", "CoCreateInstance({}, {}): class not registered", com::guid_text(*clsid), com::guid_text(*iid));
-  call.ret(kRegdbEClassNotRegistered);
+  const auto host = std::ranges::find(kHostClasses, *clsid, &HostClass::clsid);
+  if (host == kHostClasses.end()) {
+    lucent::warn("com", "CoCreateInstance({}, {}): class not registered", com::guid_text(*clsid), com::guid_text(*iid));
+    call.ret(kRegdbEClassNotRegistered);
+    return;
+  }
+  if (call.arg(1) != 0) {
+    call.ret(kClassENoAggregation);
+    return;
+  }
+  std::uint32_t object = 0;
+  const std::uint32_t result = host->create(process, *iid, object);
+  lucent::debug("com",
+                "CoCreateInstance({}, {}): {:#010x}, object {:#010x}",
+                com::guid_text(*clsid),
+                com::guid_text(*iid),
+                result,
+                object);
+  if (result == kSOk) {
+    store32(call.memory(), call.arg(4), object);
+  }
+  call.ret(result);
 }
 
 constexpr std::array kServices{

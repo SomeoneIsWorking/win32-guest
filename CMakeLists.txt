@@ -31,6 +31,11 @@ add_library(win32guest STATIC
   src/win32guest/dinput/direct_input_objects.cpp
   src/win32guest/dinput/mouse_device.cpp
   src/win32guest/dinput/mouse_format.cpp
+  src/win32guest/dsound/direct_sound_objects.cpp
+  src/win32guest/dsound/sound_buffer.cpp
+  src/win32guest/dsound/sound_output.cpp
+  src/win32guest/dsound/wave_dump.cpp
+  src/win32guest/dsound/wave_format.cpp
   src/win32guest/files/guest_path.cpp
   src/win32guest/files/directory_search.cpp
   src/win32guest/files/host_file.cpp
@@ -76,6 +81,7 @@ add_library(win32guest STATIC
   src/win32guest/security/trust_roots.cpp
   src/win32guest/services/advapi32_registry.cpp
   src/win32guest/services/dinput8.cpp
+  src/win32guest/services/dsound.cpp
   src/win32guest/services/guest_buffers.cpp
   src/win32guest/services/guest_files.cpp
   src/win32guest/services/keyboard_input.cpp

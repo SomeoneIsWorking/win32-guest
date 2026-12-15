@@ -5,6 +5,7 @@
 #include "win32guest/services/advapi32_tracing.hpp"
 #include "win32guest/services/crypt32_stores.hpp"
 #include "win32guest/services/dinput8.hpp"
+#include "win32guest/services/dsound.hpp"
 #include "win32guest/services/gdi32_fonts.hpp"
 #include "win32guest/services/gdi32_objects.hpp"
 #include "win32guest/services/gdi32_text.hpp"
@@ -71,6 +72,7 @@ imports::Catalog standard_catalog() {
   catalog.add(crypt32_stores());
   catalog.add(advapi32_registry());
   add_dinput8_services(catalog);
+  add_dsound_services(catalog);
   catalog.add(kernel32_debug());
   catalog.add(kernel32_directories());
   catalog.add(kernel32_environment());

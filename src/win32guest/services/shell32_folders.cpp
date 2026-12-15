@@ -1,5 +1,6 @@
 #include "win32guest/services/shell32_folders.hpp"
 
+#include "win32guest/abi/hresults.hpp"
 #include "win32guest/com/guid.hpp"
 #include "win32guest/files/known_folders.hpp"
 #include "win32guest/process/process.hpp"
@@ -24,7 +25,6 @@ constexpr std::uint32_t kCsidlFlagDontVerify = 0x4000;
 constexpr std::uint32_t kOk = 0;
 // HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), as Windows 7 reports a folder that does not exist.
 constexpr std::uint32_t kFolderMissing = 0x80070002;
-constexpr std::uint32_t kOutOfMemory = 0x8007000e; // E_OUTOFMEMORY
 
 // Whether `guest` exists, creating it on a writable mount as a Windows profile always has it.
 bool folder_present(process::Process &process, std::string_view guest) {
@@ -126,7 +126,7 @@ void get_known_folder_path(abi::GuestCall &call, process::Process &process) {
   memory::GuestHeaps &heaps = process.heaps();
   const auto block = heaps.allocate(heaps.process_heap(), units * sizeof(char16_t), false);
   if (!block) {
-    call.ret(kOutOfMemory);
+    call.ret(kEOutOfMemory);
     return;
   }
   copy_wide(memory, {.address = *block, .capacity = units}, text);

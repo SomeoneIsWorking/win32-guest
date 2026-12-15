@@ -15,6 +15,7 @@ inline constexpr std::uint32_t kRegdbEClassNotRegistered = 0x80040154;
 inline constexpr std::uint32_t kRpcEChangedMode = 0x80010106;
 inline constexpr std::uint32_t kEAccessDenied = 0x80070005;
 inline constexpr std::uint32_t kEHandle = 0x80070006;
+inline constexpr std::uint32_t kEOutOfMemory = 0x8007000e;
 inline constexpr std::uint32_t kEInvalidArg = 0x80070057;
 
 // HRESULT_FROM_WIN32

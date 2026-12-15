@@ -1,7 +1,7 @@
 # Codemap
 
-Dependency direction: `services -> process -> loader, files, dinput, com, net, registry, memory, text, time, user
--> kernel, image, imports, abi -> x86port`; `user` links SDL3; `files` builds its handles on `kernel::KernelObject`. Lucent (logging, text) may be used anywhere; nothing reads the
+Dependency direction: `services -> process -> loader, files, dinput, dsound, com, net, registry, memory, text, time, user
+-> kernel, image, imports, abi -> x86port`; `user` and `dsound` link SDL3; `files` builds its handles on `kernel::KernelObject`. Lucent (logging, text) may be used anywhere; nothing reads the
 environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` target (`WIN32GUEST_D3D9`), which links DXVK native's `dxvk-d3d9` from the consumer's prefix; it sits beside `services`.
 
 | Module | Owns | Entry point |
@@ -75,6 +75,12 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `dinput/mouse_format` | a guest DIDATAFORMAT matched against the system mouse's objects (three relative axes, five buttons) as DirectInput matches them | `dinput::load_mouse_format` |
 | `dinput/mouse_device` | GUID_SysMouse: data format, buffer size, cooperative level, foreground-bound acquisition listening to the raw mouse, buffered records with overflow, input lost on leaving the foreground; exclusive mode, absolute axes and immediate state are not modelled | `dinput::MouseDevice` |
 | `dinput/direct_input_objects` | the guest's IDirectInput8W and device objects with their reference counts | `dinput::DirectInputObjects` |
+| `dsound/wave_format` | WAVEFORMATEX and WAVEFORMATEXTENSIBLE from guest memory: PCM 8/16/32-bit and float, one to eight channels; the primary buffer's start format | `dsound::load_wave_format`, `dsound::primary_start_format` |
+| `dsound/sound_output` | the host playback device one IDirectSound8 opens: SDL3's default playback device, or SDL's dummy driver (silent, still real-time) for a silent process or when none opens; `LUCENT_DEBUG=audio` logs the driver and format | `dsound::SoundOutput` |
+| `dsound/sound_buffer` | a secondary sound buffer: its ring in guest memory read from the play cursor by SDL's audio thread as the device needs data (an SDL audio stream SDL mixes), play, stop, looping, cursors, volume and frequency; `LUCENT_DEBUG=audio` logs seconds played and peak level | `dsound::SoundBuffer` |
+| `dsound/wave_dump` | a WAV file of what a sound buffer played, written while `LUCENT_DEBUG=audio-dump` is on at the buffer's creation, into `ProcessOptions::audio_dump_directory` | `dsound::WaveDump` |
+| `dsound/direct_sound_objects` | the guest's IDirectSound8 objects, primary and secondary buffers with their reference counts, buffer memory allocation | `dsound::DirectSoundObjects` |
+| `services/dsound` | DirectSound 8's slot tables (IDirectSound8, IDirectSoundBuffer8) and the class constructor CoCreateInstance calls; no DirectSoundCreate export yet | `services::add_dsound_services`, `services::create_direct_sound` |
 | `services/window_messages` | SendMessage on the owning thread, DestroyWindow's messages, activation and focus messages, host window events as the messages Windows sends, host key changes to `keyboard_input`, host mouse changes to the raw mouse, PostMessage's queueing, guest RECT, POINT and class arguments | `services::send_message`, `services::deliver_host_events` |
 | `services/keyboard_input` | a host key change to the guest: queued for the first low-level hook's thread and passed through the chain there (KBDLLHOOKSTRUCT on its stack) inside its message retrieval, or straight on; a key no hook eats moves the key state and is posted as WM_KEY*/WM_SYSKEY* to the focus window, or the active window when none has focus | `services::route_key`, `services::run_keyboard_hooks` |
 | `services/resource_arguments` | the HMODULE and resource name or ID arguments FindResource, LoadIcon and LoadCursor share | `services::resource_key` |

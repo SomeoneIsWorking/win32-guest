@@ -3,6 +3,7 @@
 #include "win32guest/com/apartments.hpp"
 #include "win32guest/com/guest_vtables.hpp"
 #include "win32guest/dinput/direct_input_objects.hpp"
+#include "win32guest/dsound/direct_sound_objects.hpp"
 #include "win32guest/files/path_map.hpp"
 #include "win32guest/gdi/font_library.hpp"
 #include "win32guest/gdi/objects.hpp"
@@ -72,6 +73,12 @@ struct ProcessOptions {
   std::int32_t screen_height = 1080;
   // Host windows stay unmapped while the guest sees them shown: the mode tools run in.
   bool hidden_windows = false;
+  // Sound plays through SDL's dummy driver, which takes it at the real-time rate but plays it
+  // nowhere: the mode tools run in.
+  bool silent_audio = false;
+  // Where each sound buffer writes what it plays as a WAV file while LUCENT_DEBUG names
+  // `audio-dump`; empty for nowhere.
+  std::filesystem::path audio_dump_directory;
   // The JIT counts each guest block entry; GuestCode::report() logs the hottest.
   bool profile_blocks = false;
   // GuestCode writes /tmp/perf-<pid>.map, so perf charges translated code to guest blocks.
@@ -170,6 +177,9 @@ public:
   }
   [[nodiscard]] dinput::DirectInputObjects &direct_input() {
     return direct_input_;
+  }
+  [[nodiscard]] dsound::DirectSoundObjects &direct_sound() {
+    return direct_sound_;
   }
   [[nodiscard]] user::Keyboard &keyboard() {
     return keyboard_;
@@ -337,6 +347,7 @@ private:
   user::KeyboardHooks keyboard_hooks_;
   com::GuestVtables security_tables_;
   dinput::DirectInputObjects direct_input_;
+  dsound::DirectSoundObjects direct_sound_;
   net::Winsock winsock_;
   com::Apartments apartments_;
   registry::Registry registry_;
