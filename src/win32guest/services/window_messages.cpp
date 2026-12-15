@@ -100,7 +100,9 @@ user::ScanCode scan_code_of(std::uint32_t lparam) {
 }
 
 void deliver_host_events(process::Process &process, std::uint32_t thread) {
-  const user::HostInput input = process.host_windows().take_events();
+  const user::HostInput input = process.host_windows().take_events([&process](const SDL_Event &event) {
+    return process.filter_host_event(event);
+  });
   for (const user::HostEvent &event : input.windows) {
     const std::uint32_t handle = process.windows().by_host(event.window);
     const std::shared_ptr<user::Window> window = process.windows().get(handle);

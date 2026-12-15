@@ -6,12 +6,14 @@
 #include "win32guest/user/raw_mouse.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
 struct SDL_Window;
 struct SDL_MouseMotionEvent;
+union SDL_Event;
 
 namespace win32guest::user {
 
@@ -62,8 +64,8 @@ public:
   [[nodiscard]] bool started() const {
     return started_;
   }
-  // Every host event that arrived since the last take.
-  HostInput take_events();
+  // Every host event that arrived since the last take, except those `taken` claims for the host.
+  HostInput take_events(const std::function<bool(const SDL_Event &)> &taken);
   // Until a host event arrives or wake() is called; on the main thread once started, without the
   // guest lock.
   void wait() const;

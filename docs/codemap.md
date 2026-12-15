@@ -22,6 +22,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `process/threads` | the guest threads: the main thread, CreateThread's host threads and thread pool workers with thread attach and detach, suspension, the join at process exit | `process::Threads` |
 | `process/structured_exceptions` | x86 SEH over the FS:[0] chain: RaiseException dispatch with its state on the guest stack, handler returns, RtlUnwind | `process::StructuredExceptions` |
 | `process/guest_overrides` | host code owning a guest function from its entry address, as a port names it in `ProcessOptions::overrides`; the dispatch beside the thunks (`GuestThread::run_override`) | `process::GuestOverride`, `process::GuestOverrides` |
+| `process/host_event_filter` | the port's first look at each host event on the main thread with the guest lock held: a hotkey it takes, or a host dialog whose own event loop pauses the guest | `process::HostEventFilter`, `ProcessOptions::host_event_filters` |
 | `process/host_extension` | the port's own service state, handed over in `ProcessOptions::extensions` and found by type | `process::HostExtension`, `Process::extension` |
 | `process/process` | one process: composition of every owner, the PEB, the command line, DllMain process and thread attach, the entry point, a thread's blocking wait, exit and the first thread failure | `process::Process` |
 | `process/environment`, `process/tls_indices` | the environment block; TLS slot allocation | `process::Environment`, `process::TlsIndices` |
@@ -65,7 +66,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `user/windows` | the HWNDs, the host window behind each, and which window is active, focused, foreground and capturing | `user::Windows` |
 | `user/device_notifications` | RegisterDeviceNotification registrations, as USER handles | `user::DeviceNotification` |
 | `user/message_queues` | each thread's posted messages and quit request; the wait a poster wakes | `user::MessageQueues` |
-| `user/host_windows` | SDL3 video on the main thread: host windows (unmapped in hidden mode), sized to the guest client area and placed by the host, their window events and the mouse's motion, wheel and button changes, the event wait and its wake | `user::HostWindows` |
+| `user/host_windows` | SDL3 video on the main thread: host windows (unmapped in hidden mode), sized to the guest client area and placed by the host, their window events and the mouse's motion, wheel and button changes, less the events a port's filter takes; the event wait and its wake | `user::HostWindows` |
 | `user/gamepads` | the host's gamepads in XInput's four slots, SDL buttons and axes to XINPUT state, rumble | `user::Gamepads` |
 | `user/host_keys` | SDL scancodes to Windows virtual keys and set-1 scan codes (a 104/105-key keyboard, NumLock-on numpad); a key's character under the host layout and the modifiers, as TranslateMessage gives it | `user::windows_key`, `user::key_character` |
 | `user/keyboard_state` | the 256 key-state bytes (down, toggled), a side's modifier moving its two-sided key; the asynchronous state the host moves and the one the guest's taken key messages move | `user::Keyboard`, `user::KeyStates` |

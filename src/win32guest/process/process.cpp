@@ -53,7 +53,8 @@ Process::Process(const image::ImageFile &executable, const imports::Catalog &cat
       code_(space_.memory(), thunks_, overrides_, {.profile = options.profile_blocks, .perf_map = options.perf_map}),
       loader_(space_, search_directories(executable, options), options.host_modules, thunks_),
       executable_(loader_.load_executable(executable)), peb_(make_peb(space_, executable_, heaps_.process_heap())),
-      static_tls_(space_, mapped_images(loader_)), extensions_(std::move(options.extensions)), threads_(*this) {
+      static_tls_(space_, mapped_images(loader_)), extensions_(std::move(options.extensions)),
+      host_event_filters_(std::move(options.host_event_filters)), threads_(*this) {
   const std::string line = "\"" + executable_path_ + "\"" + (options.arguments.empty() ? "" : " " + options.arguments);
   const auto utf16 = text::to_utf16(line, text::kUtf8CodePage);
   if (!utf16) {
@@ -68,6 +69,12 @@ Process::Process(const image::ImageFile &executable, const imports::Catalog &cat
   for (GuestOverride &entry : options.overrides) {
     add_override(std::move(entry));
   }
+}
+
+bool Process::filter_host_event(const SDL_Event &event) {
+  return std::ranges::any_of(host_event_filters_, [&](const std::unique_ptr<HostEventFilter> &filter) {
+    return filter->take(*this, event);
+  });
 }
 
 void Process::add_override(GuestOverride entry) {

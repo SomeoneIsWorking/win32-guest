@@ -82,9 +82,9 @@ void set_focus(process::Process &process, std::uint32_t thread, std::uint32_t wi
 // The scan code a key message's lParam names.
 user::ScanCode scan_code_of(std::uint32_t lparam);
 
-// Each host window event since the last delivery, as the messages Windows sends for it, to the
-// windows `thread` owns; each host key change to the keyboard input; then the host mouse's
-// changes to the raw mouse.
+// Each host window event since the last delivery that no port's host event filter takes, as the messages Windows sends
+// for it, to the windows `thread` owns; each host key change to the keyboard input; then the host mouse's changes to
+// the raw mouse.
 void deliver_host_events(process::Process &process, std::uint32_t thread);
 
 } // namespace win32guest::services

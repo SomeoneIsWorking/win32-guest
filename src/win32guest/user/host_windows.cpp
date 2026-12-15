@@ -104,13 +104,16 @@ void HostWindows::retitle(SDL_Window *window, const std::string &title) {
   }
 }
 
-HostInput HostWindows::take_events() {
+HostInput HostWindows::take_events(const std::function<bool(const SDL_Event &)> &taken) {
   HostInput input;
   if (!started_) {
     return input;
   }
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
+    if (taken(event)) {
+      continue;
+    }
     const SDL_WindowEvent &window = event.window;
     const Point value{window.data1, window.data2};
     switch (event.type) {

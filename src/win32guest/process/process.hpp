@@ -23,6 +23,7 @@
 #include "win32guest/process/guest_lock.hpp"
 #include "win32guest/process/guest_overrides.hpp"
 #include "win32guest/process/guest_thread.hpp"
+#include "win32guest/process/host_event_filter.hpp"
 #include "win32guest/process/host_extension.hpp"
 #include "win32guest/process/static_tls.hpp"
 #include "win32guest/process/structured_exceptions.hpp"
@@ -79,6 +80,8 @@ struct ProcessOptions {
   std::vector<std::unique_ptr<HostExtension>> extensions;
   // Host code owning guest functions of modules the port has verified (GuestOverride).
   std::vector<GuestOverride> overrides;
+  // The port's filters of host events, each offered every event in order until one takes it.
+  std::vector<std::unique_ptr<HostEventFilter>> host_event_filters;
 };
 
 // One guest Win32 process: its address space, import thunks, mapped modules, process environment
@@ -274,6 +277,9 @@ public:
     }
     throw std::logic_error("the port registered no host extension a service needs");
   }
+  // Whether a port's host event filter takes `event` from the guest; on the main thread, with the
+  // guest lock held.
+  bool filter_host_event(const SDL_Event &event);
   // SetUnhandledExceptionFilter: install `filter`, returning the previous one.
   std::uint32_t exchange_unhandled_filter(std::uint32_t filter) {
     return std::exchange(unhandled_filter_, filter);
@@ -347,6 +353,7 @@ private:
   std::optional<std::uint32_t> exit_code_;
   std::optional<std::string> failure_;
   std::vector<std::unique_ptr<HostExtension>> extensions_;
+  std::vector<std::unique_ptr<HostEventFilter>> host_event_filters_;
   Threads threads_; // last: its host threads end before anything they use
 };
 
