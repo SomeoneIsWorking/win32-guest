@@ -28,7 +28,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `process/environment`, `process/tls_indices` | the environment block; TLS slot allocation | `process::Environment`, `process::TlsIndices` |
 | `process/static_tls` | PE TLS directories of the start-up images: indices, each thread's TLS array (TEB+0x2C), callbacks | `process::StaticTls` |
 | `kernel/dispatcher` | the one lock waitable state changes under; waits on one or all of several objects | `kernel::Dispatcher` |
-| `kernel/sync_objects` | events, recursive mutexes, semaphores, SRW locks, thread objects with their suspend count | `kernel::Event`, `kernel::Mutex`, `kernel::Semaphore`, `kernel::SrwLock`, `kernel::Thread` |
+| `kernel/sync_objects` | events, recursive mutexes, semaphores, SRW locks, thread objects with their suspend count; `LUCENT_DEBUG=sync` (in `services/kernel32_sync_objects`) logs each infinite wait, the objects it names, its return address and its wake | `kernel::Event`, `kernel::Mutex`, `kernel::Semaphore`, `kernel::SrwLock`, `kernel::Thread` |
 | `kernel/address_objects` | host objects for guest structures named by address (CRITICAL_SECTION, SRWLOCK) | `kernel::AddressObjects` |
 | `security/trust_roots` | the host's CA bundle as DER certificates | `security::host_trust_roots` |
 | `kernel/processors` | the processor count and affinity mask the guest sees | `kernel::guest_processors` |

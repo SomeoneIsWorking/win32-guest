@@ -6,6 +6,8 @@
 #include "win32guest/services/guest_buffers.hpp"
 #include "win32guest/services/named_objects.hpp"
 
+#include <lucent/log.h>
+
 #include <array>
 #include <chrono>
 #include <format>
@@ -13,6 +15,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace win32guest::services {
@@ -26,6 +29,21 @@ constexpr std::uint32_t kWaitObject0 = 0;
 constexpr std::uint32_t kWaitTimeout = 0x102;
 constexpr std::uint32_t kWaitFailed = 0xffffffff;
 constexpr std::uint32_t kMaximumWaitObjects = 64;
+
+// LUCENT_DEBUG=sync: each infinite wait, the objects it names and when it ends, so a thread that
+// never wakes shows what it waits for.
+constexpr std::string_view kSyncChannel = "sync";
+
+std::string describe(std::uint32_t handle, const kernel::Waitable &object) {
+  if (const auto *const thread = dynamic_cast<const kernel::Thread *>(&object)) {
+    return std::format("{:#x} (thread {:#x})", handle, thread->id());
+  }
+  const char *kind = dynamic_cast<const kernel::Event *>(&object)       ? "event"
+                     : dynamic_cast<const kernel::Mutex *>(&object)     ? "mutex"
+                     : dynamic_cast<const kernel::Semaphore *>(&object) ? "semaphore"
+                                                                        : "object";
+  return std::format("{:#x} ({})", handle, kind);
+}
 
 template <class T> void open_object(abi::GuestCall &call, process::Process &process, bool wide_strings) {
   const auto name = object_name(call, 2, wide_strings);
@@ -227,12 +245,28 @@ void wait_for(abi::GuestCall &call,
     objects.push_back(waitable.get());
     held.push_back(std::move(waitable));
   }
+  const bool traced = milliseconds == kInfinite && lucent::channel_on(kSyncChannel);
+  if (traced) {
+    std::string named;
+    for (std::size_t i = 0; i < objects.size(); ++i) {
+      named += std::format("{}{}", i == 0 ? "" : ", ", describe(handles[i], *objects[i]));
+    }
+    lucent::debug(kSyncChannel,
+                  "thread {:#x} waits for {} of {} from {:#010x}",
+                  call.thread_id(),
+                  all ? "all" : "one",
+                  named,
+                  call.return_address());
+  }
   const auto index = process.wait({
       .objects = objects,
       .all = all,
       .timeout = milliseconds == kInfinite ? std::nullopt : std::optional(std::chrono::milliseconds(milliseconds)),
       .thread = call.thread_id(),
   });
+  if (traced) {
+    lucent::debug(kSyncChannel, "thread {:#x} woke from {:#010x}", call.thread_id(), call.return_address());
+  }
   call.ret(index ? kWaitObject0 + static_cast<std::uint32_t>(*index) : kWaitTimeout);
 }
 
