@@ -15,7 +15,7 @@ Maybes raised while working; none is planned.
   the other threads is. Measured with `LUCENT_DEBUG=sched` on Borderlands 2's intro movie (bl2
   issue 0011, three clean runs at load 7 to 16): the render thread that decodes the movie holds the
   lock 76 to 79% of wall time and waits for its turn 12 to 14%. Only 0.5 to 0.8 points of that wait
-  is the lock lying free while a woken thread gets back to a CPU (12 to 30 us a turn at 390 to 440
+  is the lock lying free while a woken thread gets back to a CPU (11 to 20 us a turn at 390 to 440
   turns a second). The rest is the game thread's own guest code, 10 to 13% of wall time in turns of
   about 0.6 ms, which on Windows runs beside the render thread. The hand-off latency grows with host
   load (3 points at load 12, 4 at load 27), so a spin before the futex sleep or a direct hand-off to
