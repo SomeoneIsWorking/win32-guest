@@ -74,6 +74,10 @@ public:
   [[nodiscard]] std::int32_t volume() const {
     return volume_;
   }
+  // Hundredths of a decibel, -10000 (left only) to 10000 (right only), applied to the first two
+  // channels of a buffer with two or more; the device's own mixer cannot pan one stream.
+  void set_pan(std::int32_t pan);
+  [[nodiscard]] std::int32_t pan() const;
   // Frames a second, 0 for the format's own rate.
   void set_frequency(std::uint32_t frequency);
   [[nodiscard]] std::uint32_t frequency() const {
@@ -99,6 +103,7 @@ private:
   std::uint32_t position_ = 0;
   bool playing_ = false;
   bool looping_ = false;
+  std::int32_t pan_ = 0;
 
   // The audio thread's own.
   std::vector<std::uint8_t> scratch_;

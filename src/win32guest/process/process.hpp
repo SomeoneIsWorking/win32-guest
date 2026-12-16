@@ -79,6 +79,9 @@ struct ProcessOptions {
   // Where each sound buffer writes what it plays as a WAV file while LUCENT_DEBUG names
   // `audio-dump`; empty for nowhere.
   std::filesystem::path audio_dump_directory;
+  // DirectSoundCreate fails with DSERR_NODRIVER while CoCreateInstance's DirectSound still plays:
+  // a program's movie codec, which opens its own device that way, runs its movies silent.
+  bool refuse_direct_sound_create = false;
   // The JIT counts each guest block entry; GuestCode::report() logs the hottest.
   bool profile_blocks = false;
   // GuestCode writes /tmp/perf-<pid>.map, so perf charges translated code to guest blocks.

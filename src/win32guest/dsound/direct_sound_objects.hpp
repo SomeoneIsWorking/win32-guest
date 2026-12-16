@@ -53,10 +53,23 @@ struct SecondaryRequest {
 // their secondary buffers, whose bytes live in guest memory allocated here.
 class DirectSoundObjects {
 public:
-  // `silent` plays through SDL's dummy driver; with `dump_directory`, every secondary buffer also
-  // writes what it plays to a WAV file there while the `audio-dump` channel is on at its creation.
-  DirectSoundObjects(bool silent, std::filesystem::path dump_directory)
-      : silent_(silent), dump_directory_(std::move(dump_directory)) {}
+  struct Settings {
+    // Devices play through SDL's dummy driver.
+    bool silent = false;
+    // DirectSoundCreate fails with DSERR_NODRIVER, as on a host with no sound device, while
+    // CoCreateInstance's objects still play: what a program's own DirectSoundCreate user (a movie
+    // codec) costs is measured against this.
+    bool refuse_create = false;
+    // Every secondary buffer also writes what it plays to a WAV file here while the `audio-dump`
+    // channel is on at its creation; empty for nowhere.
+    std::filesystem::path dump_directory;
+  };
+
+  explicit DirectSoundObjects(Settings settings) : settings_(std::move(settings)) {}
+
+  [[nodiscard]] bool refuses_create() const {
+    return settings_.refuse_create;
+  }
 
   // A new, uninitialised IDirectSound8 with one reference.
   std::uint32_t
@@ -103,8 +116,7 @@ private:
   [[nodiscard]] Object &object(std::uint32_t address) const;
   void destroy(memory::AddressSpace &memory, std::uint32_t address);
 
-  bool silent_;
-  std::filesystem::path dump_directory_;
+  Settings settings_;
   std::uint32_t buffers_made_ = 0;
   lucent::Channel dump_channel_{"audio-dump"};
   com::GuestVtables vtables_;

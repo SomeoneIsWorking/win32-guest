@@ -7,10 +7,13 @@
 
 #include <lucent/log.h>
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <format>
+#include <iterator>
 #include <stdexcept>
+#include <vector>
 
 namespace win32guest::services {
 namespace {
@@ -519,6 +522,72 @@ void get_foreground_window(abi::GuestCall &call, Process &process) {
   call.ret(process.windows().role(user::WindowRole::Foreground));
 }
 
+// GetWindow's relations.
+constexpr std::uint32_t kGwHwndFirst = 0;
+constexpr std::uint32_t kGwHwndLast = 1;
+constexpr std::uint32_t kGwHwndNext = 2;
+constexpr std::uint32_t kGwHwndPrev = 3;
+constexpr std::uint32_t kGwOwner = 4;
+constexpr std::uint32_t kGwChild = 5;
+
+// (window or null): the topmost child of `window`, or of the desktop when null. Every guest window
+// is top-level, so a window has none.
+void get_top_window(abi::GuestCall &call, Process &process) {
+  if (call.arg(0) != 0 && call.arg(0) != user::Desktop::kDesktopWindow) {
+    static_cast<void>(window_arg(call, process, 0));
+    call.ret(0);
+    return;
+  }
+  const std::vector<std::uint32_t> &order = process.windows().z_order();
+  call.ret(order.empty() ? 0 : order.front());
+}
+
+// (window, relation) among the top-level windows' Z order.
+void get_window(abi::GuestCall &call, Process &process) {
+  const std::shared_ptr<user::Window> window = window_arg(call, process, 0);
+  if (!window) {
+    call.ret(0);
+    return;
+  }
+  const std::vector<std::uint32_t> &order = process.windows().z_order();
+  const auto at = std::ranges::find(order, call.arg(0));
+  switch (call.arg(1)) {
+  case kGwHwndFirst:
+    call.ret(order.front());
+    return;
+  case kGwHwndLast:
+    call.ret(order.back());
+    return;
+  case kGwHwndNext:
+    call.ret(at == order.end() || std::next(at) == order.end() ? 0 : *std::next(at));
+    return;
+  case kGwHwndPrev:
+    call.ret(at == order.begin() || at == order.end() ? 0 : *std::prev(at));
+    return;
+  case kGwOwner:
+    call.ret(window->parent());
+    return;
+  case kGwChild:
+    call.ret(0);
+    return;
+  default:
+    throw std::runtime_error(std::format("GetWindow relation {} is not modelled", call.arg(1)));
+  }
+}
+
+void get_desktop_window(abi::GuestCall &call, Process & /*process*/) {
+  call.ret(user::Desktop::kDesktopWindow);
+}
+
+// GetWindowLongA: GetWindowLongW's values, except the window procedure, whose ANSI form Windows
+// hands out as a thunk for a Unicode window.
+void get_window_long_a(abi::GuestCall &call, Process &process) {
+  if (static_cast<std::int32_t>(call.arg(1)) == user::kGwlWndProc) {
+    throw std::runtime_error("GetWindowLongA(GWL_WNDPROC) (an ANSI procedure thunk) is not modelled");
+  }
+  get_window_long_w(call, process);
+}
+
 void get_capture(abi::GuestCall &call, Process &process) {
   call.ret(process.windows().role(user::WindowRole::Capture));
 }
@@ -588,6 +657,10 @@ constexpr std::array kServices{
     imports::Service{{"user32.dll", "GetFocus"}, get_focus, 0},
     imports::Service{{"user32.dll", "GetForegroundWindow"}, get_foreground_window, 0},
     imports::Service{{"user32.dll", "GetCapture"}, get_capture, 0},
+    imports::Service{{"user32.dll", "GetTopWindow"}, get_top_window, 1},
+    imports::Service{{"user32.dll", "GetWindow"}, get_window, 2},
+    imports::Service{{"user32.dll", "GetDesktopWindow"}, get_desktop_window, 0},
+    imports::Service{{"user32.dll", "GetWindowLongA"}, get_window_long_a, 2},
     imports::Service{{"user32.dll", "SetActiveWindow"}, set_active_window, 1},
     imports::Service{{"user32.dll", "SetForegroundWindow"}, set_foreground_window, 1},
     imports::Service{{"user32.dll", "SetFocus"}, set_focus_service, 1},

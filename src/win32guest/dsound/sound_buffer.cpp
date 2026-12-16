@@ -8,6 +8,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 
 namespace win32guest::dsound {
 namespace {
@@ -63,6 +64,40 @@ double peak_of(SampleType sample, std::span<const std::uint8_t> frames) {
     break;
   }
   return peak;
+}
+
+// Multiplies channel `channel` of `frames`, interleaved in `format`, by `gain`, 0 to 1.
+void scale_channel(const WaveFormat &format, std::uint32_t channel, std::span<std::uint8_t> frames, double gain) {
+  const std::uint32_t channels = format.channels;
+  const auto scale = [&](auto zero) {
+    using Sample = decltype(zero);
+    const std::size_t stride = sizeof(Sample) * channels;
+    for (std::size_t at = sizeof(Sample) * channel; at + sizeof(Sample) <= frames.size(); at += stride) {
+      Sample value{};
+      std::memcpy(&value, frames.data() + at, sizeof(Sample));
+      const double scaled = static_cast<double>(zero) + (static_cast<double>(value) - static_cast<double>(zero)) * gain;
+      value = static_cast<Sample>(std::is_floating_point_v<Sample> ? scaled : std::round(scaled));
+      std::memcpy(frames.data() + at, &value, sizeof(Sample));
+    }
+  };
+  switch (format.sample) {
+  case SampleType::Unsigned8:
+    scale(std::uint8_t{128});
+    break;
+  case SampleType::Signed16:
+    scale(std::int16_t{0});
+    break;
+  case SampleType::Signed32:
+    scale(std::int32_t{0});
+    break;
+  case SampleType::Float32:
+    scale(0.0F);
+    break;
+  }
+}
+
+double decibel_gain(std::int32_t hundredths) {
+  return std::pow(10.0, hundredths / kHundredthsPerDecade);
 }
 
 } // namespace
@@ -136,7 +171,20 @@ bool SoundBuffer::looping() const {
 
 void SoundBuffer::set_volume(std::int32_t volume) {
   volume_ = volume;
-  static_cast<void>(SDL_SetAudioStreamGain(stream_, static_cast<float>(std::pow(10.0, volume / kHundredthsPerDecade))));
+  static_cast<void>(SDL_SetAudioStreamGain(stream_, static_cast<float>(decibel_gain(volume))));
+}
+
+void SoundBuffer::set_pan(std::int32_t pan) {
+  if (format_.channels < 2 && pan != 0) {
+    throw std::runtime_error("panning a mono sound buffer (spreading it over two channels) is not modelled");
+  }
+  const std::scoped_lock lock(state_mutex_);
+  pan_ = pan;
+}
+
+std::int32_t SoundBuffer::pan() const {
+  const std::scoped_lock lock(state_mutex_);
+  return pan_;
 }
 
 void SoundBuffer::set_frequency(std::uint32_t frequency) {
@@ -150,8 +198,10 @@ void SoundBuffer::feed(std::uint32_t bytes) {
   const std::uint32_t align = format_.block_align;
   std::uint32_t wanted = std::min((bytes + align - 1) / align * align, memory_.bytes);
   scratch_.clear();
+  std::int32_t pan = 0;
   {
     const std::scoped_lock lock(state_mutex_);
+    pan = pan_;
     while (playing_ && wanted != 0) {
       const std::uint32_t run = std::min(wanted, memory_.bytes - position_);
       scratch_.insert(scratch_.end(), memory_.host + position_, memory_.host + position_ + run);
@@ -165,6 +215,10 @@ void SoundBuffer::feed(std::uint32_t bytes) {
   }
   if (scratch_.empty()) {
     return;
+  }
+  if (pan != 0) {
+    // A pan to the right attenuates the left channel (0) by its magnitude, and the other way round.
+    scale_channel(format_, pan > 0 ? 0 : 1, scratch_, decibel_gain(-std::abs(pan)));
   }
   static_cast<void>(SDL_PutAudioStreamData(stream_, scratch_.data(), static_cast<int>(scratch_.size())));
   account(scratch_);

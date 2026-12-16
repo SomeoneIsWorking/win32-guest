@@ -21,6 +21,9 @@ class Desktop {
 public:
   // The one monitor's HMONITOR, apart from the USER handles windows and icons take.
   static constexpr std::uint32_t kMonitor = 0x00010001;
+  // GetDesktopWindow's HWND, below the USER handles windows take. No window object stands on it,
+  // so window services refuse it as an invalid handle.
+  static constexpr std::uint32_t kDesktopWindow = 0x00010004;
 
   Desktop(std::int32_t width, std::int32_t height)
       : width_(width), height_(height), cursor_{width / 2, height / 2}, clip_{0, 0, width, height} {}

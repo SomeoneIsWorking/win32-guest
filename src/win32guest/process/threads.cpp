@@ -2,10 +2,15 @@
 
 #include "win32guest/process/process.hpp"
 
+#if defined(__linux__)
+#include <pthread.h>
+#endif
+
 #include <algorithm>
 #include <array>
 #include <format>
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -15,6 +20,17 @@ namespace {
 constexpr std::uint32_t kThreadIdStride = 4;
 constexpr std::uint32_t kDllThreadAttach = 2;
 constexpr std::uint32_t kDllThreadDetach = 3;
+
+// Names the calling host thread after its guest thread id, as `perf --per-thread` and debuggers
+// show it: the ids follow the guest's creation order, so two runs name the same threads alike.
+void name_host_thread(std::uint32_t id) {
+#if defined(__linux__)
+  const std::string name = std::format("guest-{:x}", id); // at most 15 characters
+  static_cast<void>(pthread_setname_np(pthread_self(), name.c_str()));
+#else
+  static_cast<void>(id);
+#endif
+}
 
 } // namespace
 
@@ -95,6 +111,7 @@ std::shared_ptr<kernel::Thread> Threads::launch(Routine routine, std::uint32_t s
 void Threads::body(Record &record, const Routine &routine) {
   const std::lock_guard running(process_.guest_lock());
   GuestThread &thread = *record.thread;
+  name_host_thread(thread.id());
   std::uint32_t code = 0;
   try {
     wait_runnable(thread);

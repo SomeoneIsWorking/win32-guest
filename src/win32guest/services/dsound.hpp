@@ -19,8 +19,8 @@ inline constexpr com::Guid kClsidDirectSound8 = com::guid("3901CC3F-84B5-4FA4-BA
 // IID_IDirectSound or IID_IUnknown, stored in `object`. Returns the HRESULT.
 std::uint32_t create_direct_sound(process::Process &process, const com::Guid &iid, std::uint32_t &object);
 
-// DirectSound 8 over SDL3 audio: the methods of IDirectSound8 and its primary and secondary buffers.
-// The module exports no DirectSoundCreate yet, so a guest that loads dsound.dll for it finds none.
+// DirectSound 8 over SDL3 audio: DirectSoundCreate, DirectSoundCreate8 and the methods of
+// IDirectSound8 and its primary and secondary buffers.
 void add_dsound_services(imports::Catalog &catalog);
 
 } // namespace win32guest::services

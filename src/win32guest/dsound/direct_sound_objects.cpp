@@ -16,7 +16,7 @@ std::uint32_t DirectSoundObjects::add_direct_sound(memory::AddressSpace &memory,
 
 bool DirectSoundObjects::open(std::uint32_t direct_sound) {
   DirectSound &device = this->direct_sound(direct_sound);
-  device.output = SoundOutput::open(silent_);
+  device.output = SoundOutput::open(settings_.silent);
   return device.output != nullptr;
 }
 
@@ -53,8 +53,8 @@ std::optional<std::uint32_t> DirectSoundObjects::add_secondary_buffer(memory::Ad
   const SoundBuffer::Memory bytes_of{*guest, view.host + (*guest - view.lo), bytes};
   std::optional<std::filesystem::path> dump;
   ++buffers_made_;
-  if (!dump_directory_.empty() && dump_channel_) {
-    dump = dump_directory_ / std::format("dsound-buffer-{}.wav", buffers_made_);
+  if (!settings_.dump_directory.empty() && dump_channel_) {
+    dump = settings_.dump_directory / std::format("dsound-buffer-{}.wav", buffers_made_);
   }
   auto object = std::make_unique<Object>();
   object->owner = direct_sound;

@@ -31,16 +31,22 @@ constexpr std::uint32_t kLevelWritePrimary = 4;          // DSSCL_WRITEPRIMARY
 constexpr std::uint32_t kBufferDescriptionBytes = 0x24;  // DSBUFFERDESC
 constexpr std::uint32_t kBufferDescription1Bytes = 0x14; // DSBUFFERDESC1 (DirectX 7)
 constexpr std::uint32_t kBufferCapsBytes = 20;           // DSBCAPS
-constexpr std::uint32_t kSmallestBuffer = 4;             // DSBSIZE_MIN
-constexpr std::uint32_t kLargestBuffer = 0x0fffffff;     // DSBSIZE_MAX
-constexpr std::uint32_t kPlayLooping = 0x1;              // DSBPLAY_LOOPING
-constexpr std::uint32_t kStatusPlaying = 0x1;            // DSBSTATUS_PLAYING
-constexpr std::uint32_t kStatusLooping = 0x4;            // DSBSTATUS_LOOPING
-constexpr std::uint32_t kLockFromWriteCursor = 0x1;      // DSBLOCK_FROMWRITECURSOR
-constexpr std::uint32_t kLockEntireBuffer = 0x2;         // DSBLOCK_ENTIREBUFFER
-constexpr std::int32_t kQuietestVolume = -10000;         // DSBVOLUME_MIN
-constexpr std::uint32_t kLowestFrequency = 100;          // DSBFREQUENCY_MIN
-constexpr std::uint32_t kHighestFrequency = 200000;      // DSBFREQUENCY_MAX
+constexpr std::uint32_t kDeviceCapsBytes = 0x60;         // DSCAPS
+// DSCAPS_PRIMARY{MONO,STEREO,8BIT,16BIT}, CONTINUOUSRATE, SECONDARY{MONO,STEREO,8BIT,16BIT}: a
+// software mixer that takes every PCM format, as Windows since Vista reports. DSCAPS_EMULDRIVER
+// (0x20) stays clear; Bink reads it to pick a waveOut-emulation latency.
+constexpr std::uint32_t kDeviceCaps = 0x00000f1fU;
+constexpr std::uint32_t kSmallestBuffer = 4;         // DSBSIZE_MIN
+constexpr std::uint32_t kLargestBuffer = 0x0fffffff; // DSBSIZE_MAX
+constexpr std::uint32_t kPlayLooping = 0x1;          // DSBPLAY_LOOPING
+constexpr std::uint32_t kStatusPlaying = 0x1;        // DSBSTATUS_PLAYING
+constexpr std::uint32_t kStatusLooping = 0x4;        // DSBSTATUS_LOOPING
+constexpr std::uint32_t kLockFromWriteCursor = 0x1;  // DSBLOCK_FROMWRITECURSOR
+constexpr std::uint32_t kLockEntireBuffer = 0x2;     // DSBLOCK_ENTIREBUFFER
+constexpr std::int32_t kQuietestVolume = -10000;     // DSBVOLUME_MIN
+constexpr std::int32_t kWidestPan = 10000;           // DSBPAN_RIGHT, -DSBPAN_LEFT
+constexpr std::uint32_t kLowestFrequency = 100;      // DSBFREQUENCY_MIN
+constexpr std::uint32_t kHighestFrequency = 200000;  // DSBFREQUENCY_MAX
 // DSSPEAKER_COMBINED(DSSPEAKER_STEREO, DSSPEAKER_GEOMETRY_WIDE): the host mixes to its own layout.
 constexpr std::uint32_t kStereoSpeakers = 0x00140004;
 
@@ -94,6 +100,38 @@ void release(GuestCall &call, Process &process) {
   call.ret(objects(process).release(process.memory(), call.arg(0)));
 }
 
+// An IDirectSound8 guest object and the guest address of the device GUID it opens (0: the default).
+struct DeviceRequest {
+  std::uint32_t object;
+  std::uint32_t guid;
+};
+
+// Opens the host device for an uninitialised IDirectSound8: Initialize's work, and
+// DirectSoundCreate's.
+std::uint32_t open_device(Process &process, DeviceRequest request) {
+  const std::uint32_t self = request.object;
+  const std::uint32_t guid = request.guid;
+  if (guid != 0) {
+    const std::optional<com::Guid> device = com::load_guid(process.memory(), guid);
+    if (!device) {
+      return kDsErrInvalidParam;
+    }
+    if (*device != kDefaultPlayback && *device != kDefaultVoicePlayback) {
+      lucent::warn("audio", "DirectSound device {}: no such device", com::guid_text(*device));
+      return kDsErrNoDriver;
+    }
+  }
+  if (!objects(process).open(self)) {
+    lucent::warn("audio", "IDirectSound8 {:#010x}: no host playback device opens", self);
+    return kDsErrNoDriver;
+  }
+  lucent::debug("audio",
+                "IDirectSound8 {:#010x} plays through SDL's {} driver",
+                self,
+                objects(process).direct_sound(self).output->driver());
+  return kDsOk;
+}
+
 // (this, device GUID or null)
 void initialize(GuestCall &call, Process &process) {
   const std::uint32_t self = call.arg(0);
@@ -101,40 +139,51 @@ void initialize(GuestCall &call, Process &process) {
     call.ret(kDsErrAlreadyInitialized);
     return;
   }
-  if (call.arg(1) != 0) {
-    const std::optional<com::Guid> device = com::load_guid(call.memory(), call.arg(1));
-    if (!device) {
-      call.ret(kDsErrInvalidParam);
-      return;
-    }
-    if (*device != kDefaultPlayback && *device != kDefaultVoicePlayback) {
-      lucent::warn("audio", "IDirectSound8::Initialize({}): no such device", com::guid_text(*device));
-      call.ret(kDsErrNoDriver);
-      return;
-    }
+  call.ret(open_device(process, {.object = self, .guid = call.arg(1)}));
+}
+
+// DirectSoundCreate and DirectSoundCreate8: (device GUID or null, out, outer). An initialised
+// IDirectSound8, which also answers for IDirectSound.
+void direct_sound_create(GuestCall &call, Process &process) {
+  const std::uint32_t out = call.arg(1);
+  if (out == 0) {
+    call.ret(kDsErrInvalidParam);
+    return;
   }
-  if (!objects(process).open(self)) {
-    lucent::warn("audio", "IDirectSound8 {:#010x}: no host playback device opens", self);
+  store32(call.memory(), out, 0);
+  if (call.arg(2) != 0) {
+    call.ret(kDsErrNoAggregation);
+    return;
+  }
+  if (objects(process).refuses_create()) {
+    lucent::debug("audio", "DirectSoundCreate from {:#010x} refused: no driver", call.return_address());
     call.ret(kDsErrNoDriver);
     return;
   }
-  lucent::debug("audio",
-                "IDirectSound8 {:#010x} plays through SDL's {} driver",
-                self,
-                objects(process).direct_sound(self).output->driver());
+  const std::uint32_t self =
+      objects(process).add_direct_sound(process.memory(), process.thunks(), direct_sound_slots());
+  const std::uint32_t result = open_device(process, {.object = self, .guid = call.arg(0)});
+  lucent::debug(
+      "audio", "DirectSoundCreate from {:#010x}: {:#010x}, object {:#010x}", call.return_address(), result, self);
+  if (result != kDsOk) {
+    static_cast<void>(objects(process).release(process.memory(), self));
+    call.ret(result);
+    return;
+  }
+  store32(call.memory(), out, self);
   call.ret(kDsOk);
 }
 
-// (this, window, DSSCL level)
+// (this, window, DSSCL level). The window only names the application for focus, which is not
+// modelled; Windows takes any, as Bink's desktop window at start-up.
 void set_cooperative_level(GuestCall &call, Process &process) {
   const std::uint32_t self = call.arg(0);
-  const std::uint32_t window = call.arg(1);
   const std::uint32_t level = call.arg(2);
   if (opened(process, self) == nullptr) {
     call.ret(kDsErrUninitialized);
     return;
   }
-  if (level < kLevelNormal || level > kLevelWritePrimary || !process.windows().get(window)) {
+  if (level < kLevelNormal || level > kLevelWritePrimary) {
     call.ret(kDsErrInvalidParam);
     return;
   }
@@ -156,6 +205,27 @@ void get_speaker_config(GuestCall &call, Process &process) {
     return;
   }
   store32(call.memory(), call.arg(1), kStereoSpeakers);
+  call.ret(kDsOk);
+}
+
+// (this, DSCAPS out): no hardware buffers or memory; the sample-rate range SetFrequency takes.
+void get_caps(GuestCall &call, Process &process) {
+  const std::uint32_t caps = call.arg(1);
+  if (caps == 0 || load32(call.memory(), caps) != kDeviceCapsBytes) {
+    call.ret(kDsErrInvalidParam);
+    return;
+  }
+  if (opened(process, call.arg(0)) == nullptr) {
+    call.ret(kDsErrUninitialized);
+    return;
+  }
+  for (std::uint32_t offset = 4; offset < kDeviceCapsBytes; offset += 4) {
+    store32(call.memory(), caps + offset, 0);
+  }
+  store32(call.memory(), caps + 4, kDeviceCaps);
+  store32(call.memory(), caps + 8, kLowestFrequency);
+  store32(call.memory(), caps + 12, kHighestFrequency);
+  store32(call.memory(), caps + 16, 1); // dwPrimaryBuffers
   call.ret(kDsOk);
 }
 
@@ -287,6 +357,17 @@ void get_volume(GuestCall &call, Process &process) {
     return;
   }
   store32(call.memory(), call.arg(1), static_cast<std::uint32_t>(buffer.volume()));
+  call.ret(kDsOk);
+}
+
+// (this, out)
+void get_pan(GuestCall &call, Process &process) {
+  const SoundBuffer &buffer = objects(process).secondary(call.arg(0));
+  if ((buffer.flags() & kCapsCtrlPan) == 0) {
+    call.ret(kDsErrControlUnavailable);
+    return;
+  }
+  store32(call.memory(), call.arg(1), static_cast<std::uint32_t>(buffer.pan()));
   call.ret(kDsOk);
 }
 
@@ -450,6 +531,26 @@ void set_volume(GuestCall &call, Process &process) {
   call.ret(kDsOk);
 }
 
+// (this, hundredths of a decibel, DSBPAN_LEFT to DSBPAN_RIGHT)
+void set_pan(GuestCall &call, Process &process) {
+  const std::uint32_t self = call.arg(0);
+  if (objects(process).is_primary(self)) {
+    throw std::runtime_error("the primary sound buffer's pan (the device's) is not modelled");
+  }
+  SoundBuffer &buffer = objects(process).secondary(self);
+  const auto pan = static_cast<std::int32_t>(call.arg(1));
+  if ((buffer.flags() & kCapsCtrlPan) == 0) {
+    call.ret(kDsErrControlUnavailable);
+    return;
+  }
+  if (pan < -kWidestPan || pan > kWidestPan) {
+    call.ret(kDsErrInvalidParam);
+    return;
+  }
+  buffer.set_pan(pan);
+  call.ret(kDsOk);
+}
+
 // (this, frames a second, 0 for the format's own)
 void set_frequency(GuestCall &call, Process &process) {
   SoundBuffer &buffer = objects(process).secondary(call.arg(0));
@@ -477,12 +578,17 @@ void restore(GuestCall &call, Process & /*process*/) {
   }
 #define WIN32GUEST_DSOUND_PENDING(I, M) WIN32GUEST_DSOUND_SLOT(I, M, nullptr, 0)
 
+constexpr std::array kExports{
+    Service{{"dsound.dll", "DirectSoundCreate"}, direct_sound_create, 3},
+    Service{{"dsound.dll", "DirectSoundCreate8"}, direct_sound_create, 3},
+};
+
 constexpr std::array kDirectSound8{
     WIN32GUEST_DSOUND_SLOT(IDirectSound8, QueryInterface, query_interface, 3),
     WIN32GUEST_DSOUND_SLOT(IDirectSound8, AddRef, add_ref, 1),
     WIN32GUEST_DSOUND_SLOT(IDirectSound8, Release, release, 1),
     WIN32GUEST_DSOUND_SLOT(IDirectSound8, CreateSoundBuffer, create_sound_buffer, 4),
-    WIN32GUEST_DSOUND_PENDING(IDirectSound8, GetCaps),
+    WIN32GUEST_DSOUND_SLOT(IDirectSound8, GetCaps, get_caps, 2),
     WIN32GUEST_DSOUND_PENDING(IDirectSound8, DuplicateSoundBuffer),
     WIN32GUEST_DSOUND_SLOT(IDirectSound8, SetCooperativeLevel, set_cooperative_level, 3),
     WIN32GUEST_DSOUND_PENDING(IDirectSound8, Compact),
@@ -501,7 +607,7 @@ constexpr std::array kDirectSoundBuffer8{
     WIN32GUEST_DSOUND_SLOT(IDirectSoundBuffer8, GetCurrentPosition, get_current_position, 3),
     WIN32GUEST_DSOUND_SLOT(IDirectSoundBuffer8, GetFormat, get_format, 4),
     WIN32GUEST_DSOUND_SLOT(IDirectSoundBuffer8, GetVolume, get_volume, 2),
-    WIN32GUEST_DSOUND_PENDING(IDirectSoundBuffer8, GetPan),
+    WIN32GUEST_DSOUND_SLOT(IDirectSoundBuffer8, GetPan, get_pan, 2),
     WIN32GUEST_DSOUND_SLOT(IDirectSoundBuffer8, GetFrequency, get_frequency, 2),
     WIN32GUEST_DSOUND_SLOT(IDirectSoundBuffer8, GetStatus, get_status, 2),
     WIN32GUEST_DSOUND_SLOT(IDirectSoundBuffer8, Initialize, initialize_buffer, 3),
@@ -510,7 +616,7 @@ constexpr std::array kDirectSoundBuffer8{
     WIN32GUEST_DSOUND_SLOT(IDirectSoundBuffer8, SetCurrentPosition, set_current_position, 2),
     WIN32GUEST_DSOUND_SLOT(IDirectSoundBuffer8, SetFormat, set_format, 2),
     WIN32GUEST_DSOUND_SLOT(IDirectSoundBuffer8, SetVolume, set_volume, 2),
-    WIN32GUEST_DSOUND_PENDING(IDirectSoundBuffer8, SetPan),
+    WIN32GUEST_DSOUND_SLOT(IDirectSoundBuffer8, SetPan, set_pan, 2),
     WIN32GUEST_DSOUND_SLOT(IDirectSoundBuffer8, SetFrequency, set_frequency, 2),
     WIN32GUEST_DSOUND_SLOT(IDirectSoundBuffer8, Stop, stop, 1),
     WIN32GUEST_DSOUND_SLOT(IDirectSoundBuffer8, Unlock, unlock, 5),
@@ -540,6 +646,7 @@ std::uint32_t create_direct_sound(Process &process, const com::Guid &iid, std::u
 }
 
 void add_dsound_services(imports::Catalog &catalog) {
+  catalog.add(kExports);
   catalog.add_slots(kDirectSound8);
   catalog.add_slots(kDirectSoundBuffer8);
 }

@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <utility>
+#include <vector>
 
 namespace win32guest::user {
 
@@ -20,6 +21,7 @@ class Windows {
 public:
   explicit Windows(UserHandles &handles) : handles_(handles) {}
 
+  // A new window goes on top of the Z order.
   std::uint32_t add(const std::shared_ptr<Window> &window);
   // Null for a destroyed or unknown HWND.
   [[nodiscard]] std::shared_ptr<Window> get(std::uint32_t handle) const {
@@ -34,6 +36,12 @@ public:
   // Drops the HWND, clearing every role it held; false when it names no window.
   bool remove(std::uint32_t handle);
 
+  // The top-level windows in Z order, topmost first: creation order, newest on top, since nothing
+  // restacks them yet.
+  [[nodiscard]] const std::vector<std::uint32_t> &z_order() const {
+    return z_order_;
+  }
+
   [[nodiscard]] std::uint32_t role(WindowRole role) const {
     return roles_.at(static_cast<std::size_t>(role));
   }
@@ -46,6 +54,7 @@ private:
   UserHandles &handles_;
   std::map<std::uint32_t, std::uint32_t> by_host_;
   std::array<std::uint32_t, 4> roles_{};
+  std::vector<std::uint32_t> z_order_;
 };
 
 } // namespace win32guest::user
