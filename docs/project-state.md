@@ -4,7 +4,7 @@
 |---|---|---|
 | PE loading, import binding, forwarders, DllMain order | verified | Borderlands 2 retail: every guest DLL attaches |
 | Run-time LoadLibrary with nested DllMain | verified | bifrost.dll loads d3dx9_43.dll from its DllMain |
-| Guest threads: CreateThread, ExitThread, suspension, thread attach and detach, one running at a time under the guest lock | partial | Borderlands 2 retail starts its 16-thread pool, and the workers block on their work events |
+| Guest threads: CreateThread, ExitThread, suspension, thread attach and detach, one running at a time under the guest lock, whose turns `LUCENT_DEBUG=sched` reports | partial | Borderlands 2 retail starts its 16-thread pool, and the workers block on their work events; on its intro movie the render thread waits 12 to 14% of wall time for its turn, of which 0.5 to 0.8 points is the hand-off itself and the rest the game thread's turns (bl2 issue 0011) |
 | Heaps, TLS, critical sections and SRW locks with contention, InitOnceExecuteOnce, interlocked, SList | partial | what the Borderlands 2 boot has reached; condition variables missing |
 | Events, mutexes, semaphores, waits; a change wakes only the waits it satisfies, and a change to one object tests only the waits on it, found on the object itself | partial | an infinite wait no other live thread can satisfy throws; Borderlands 2 retail boots to its title with its idle pool threads asleep (bl2 issue 0004) |
 | Structured exceptions: RaiseException, RtlUnwind | partial | MSVC SetThreadName's `__try/__except` resumes in its handler; CPU faults are not raised yet |

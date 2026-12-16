@@ -112,6 +112,7 @@ void Threads::body(Record &record, const Routine &routine) {
   const std::lock_guard running(process_.guest_lock());
   GuestThread &thread = *record.thread;
   name_host_thread(thread.id());
+  TurnLog::name_thread(thread.id());
   std::uint32_t code = 0;
   try {
     wait_runnable(thread);
@@ -136,6 +137,7 @@ void Threads::body(Record &record, const Routine &routine) {
   });
   --live_;
   record.thread.reset();
+  TurnLog::note_release("thread exit", 0);
 }
 
 void Threads::wait_runnable(const GuestThread &thread) {

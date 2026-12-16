@@ -1,5 +1,7 @@
 #pragma once
 
+#include "win32guest/process/turn_log.hpp"
+
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
@@ -15,6 +17,11 @@ public:
   void unlock();
   // Lets every thread already waiting run first; returns at once, false, when none waits.
   bool yield();
+
+  // LUCENT_DEBUG=sched: the lock's turns, and the notes that name each thread and its releases.
+  [[nodiscard]] TurnLog &turns() {
+    return turns_;
+  }
 
   // The lock released for a blocking host wait, and taken again when it ends.
   class Released {
@@ -39,6 +46,7 @@ private:
   std::condition_variable turn_;
   std::uint64_t next_ticket_ = 0;
   std::uint64_t serving_ = 0;
+  TurnLog turns_;
 };
 
 } // namespace win32guest::process

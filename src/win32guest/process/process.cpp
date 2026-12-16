@@ -231,8 +231,15 @@ void Process::notify_thread(GuestThread &thread, std::uint32_t reason) {
 
 std::optional<std::size_t> Process::wait(const Wait &wait) {
   const kernel::Dispatcher::Wait request{wait.objects, wait.all, wait.timeout, wait.thread, threads_.live() > 1};
-  const GuestLock::Released released(guest_lock_);
-  return dispatcher_.wait(request);
+  std::optional<std::size_t> satisfied;
+  {
+    const GuestLock::Released released(guest_lock_);
+    satisfied = dispatcher_.wait(request);
+    if (guest_lock_.turns().on()) {
+      TurnLog::note_wake(satisfied ? "signalled" : "timed out");
+    }
+  }
+  return satisfied;
 }
 
 void Process::request_exit(std::uint32_t code) {
@@ -253,6 +260,7 @@ void Process::fail(std::string reason) {
 
 std::uint32_t Process::run() {
   {
+    TurnLog::name_thread(Threads::kMainThreadId);
     const std::lock_guard running(guest_lock_);
     GuestThread &main = threads_.main();
     try {

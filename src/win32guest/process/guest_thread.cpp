@@ -117,6 +117,9 @@ X86pJitDispatchResult GuestThread::service(X86pCpu &cpu) {
     }
     const std::uint32_t return_address = call.return_address();
     lucent::debug(calls_channel_, "{}!{} from {:#010x}", thunk->dll, thunk->symbol, return_address);
+    if (process_.guest_lock().turns().on()) {
+      TurnLog::note_release(thunk->symbol, return_address);
+    }
     ++thunk->calls;
     thunk->service->handler(call, process_);
     if (!call.transferred()) {
@@ -191,6 +194,9 @@ GuestThread::run_call(std::uint32_t address, std::optional<std::uint32_t> self, 
     std::string reason;
     const X86pJitRunStatus status = process_.code().run(cpu_, *this, kStepsPerRun, reason);
     if (status == kX86pRunBudget) {
+      if (process_.guest_lock().turns().on()) {
+        TurnLog::note_release(TurnLog::kRunBudget, 0);
+      }
       static_cast<void>(process_.guest_lock().yield());
       process_.threads().wait_runnable(*this);
       if (process_.exit_requested()) {

@@ -67,6 +67,7 @@ add_library(win32guest STATIC
   src/win32guest/process/environment.cpp
   src/win32guest/process/guest_code.cpp
   src/win32guest/process/guest_lock.cpp
+  src/win32guest/process/turn_log.cpp
   src/win32guest/process/guest_overrides.cpp
   src/win32guest/process/guest_thread.cpp
   src/win32guest/process/process.cpp
