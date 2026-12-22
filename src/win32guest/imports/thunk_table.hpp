@@ -47,7 +47,8 @@ public:
   void report() const;
 
 private:
-  static constexpr std::uint32_t kStride = 4;
+  // Room for a jump in each slot.
+  static constexpr std::uint32_t kStride = 8;
   static constexpr std::uint32_t kReserved = 2;
   static constexpr std::uint32_t kCapacity = 0x10000;
 
