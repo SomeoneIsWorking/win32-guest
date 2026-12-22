@@ -35,7 +35,10 @@ std::optional<std::uint32_t> mouse_button(std::uint8_t button) {
 
 } // namespace
 
-constexpr SDL_InitFlags kSubsystems = SDL_INIT_VIDEO | SDL_INIT_GAMEPAD;
+// A hidden run is a tool's: it takes no gamepad, which someone may be playing another game with.
+static SDL_InitFlags subsystems(bool hidden) {
+  return hidden ? SDL_INIT_VIDEO : SDL_INIT_VIDEO | SDL_INIT_GAMEPAD;
+}
 
 void HostWindowDeleter::operator()(SDL_Window *window) const {
   SDL_DestroyWindow(window);
@@ -48,7 +51,7 @@ HostWindows::HostWindows(bool hidden) : hidden_(hidden) {
 
 HostWindows::~HostWindows() {
   if (started_) {
-    SDL_QuitSubSystem(kSubsystems);
+    SDL_QuitSubSystem(subsystems(hidden_));
   }
 }
 
@@ -58,7 +61,7 @@ void HostWindows::start() {
   }
   // XInput answers whether or not a window has focus.
   SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-  if (!SDL_InitSubSystem(kSubsystems)) {
+  if (!SDL_InitSubSystem(subsystems(hidden_))) {
     throw std::runtime_error(std::string("start the host window system: ") + SDL_GetError());
   }
   wake_event_ = SDL_RegisterEvents(1);
