@@ -6,6 +6,7 @@
 #include <cerrno>
 #include <cstring>
 #include <iterator>
+#include <stdexcept>
 #include <system_error>
 
 namespace win32guest::memory {
@@ -30,25 +31,44 @@ std::uint64_t round_up(std::uint64_t value, std::uint64_t step) {
 
 } // namespace
 
-AddressSpace::AddressSpace() : states_(kPageCount, PageState::Free), protects_(kPageCount, 0) {
-  void *reserved =
-      mmap(nullptr, kSpanBytes + kGuardAbove, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-  if (reserved == MAP_FAILED) {
-    throw std::system_error(errno, std::generic_category(), "reserve the 4 GiB guest address space");
+AddressSpace::AddressSpace(Placement placement)
+    : floor_(placement == Placement::kIdentity ? kLowestAllocation : 0),
+      access_(PROT_READ | PROT_WRITE | (placement == Placement::kIdentity ? PROT_EXEC : 0)),
+      states_(kPageCount, PageState::Free), protects_(kPageCount, 0) {
+  int flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE;
+  if (placement == Placement::kIdentity) {
+#if defined(MAP_FIXED_NOREPLACE)
+    flags |= MAP_FIXED_NOREPLACE;
+#else
+    throw std::system_error(ENOTSUP, std::generic_category(), "reserve the guest's own addresses");
+#endif
   }
-  host_ = static_cast<std::uint8_t *>(reserved);
-  memory_.host = host_;
+  void *reserved = mmap(host(floor_), kSpanBytes + kGuardAbove - floor_, PROT_NONE, flags, -1, 0);
+  if (reserved == MAP_FAILED) {
+    throw std::system_error(errno,
+                            std::generic_category(),
+                            placement == Placement::kIdentity
+                                ? "reserve host addresses 0x10000 to 4 GiB for the guest (the program must be PIE)"
+                                : "reserve the 4 GiB guest address space");
+  }
+  base_ = reinterpret_cast<std::uintptr_t>(reserved) - floor_;
+  if (placement == Placement::kIdentity && base_ != 0) {
+    // A kernel older than MAP_FIXED_NOREPLACE takes the address as a hint.
+    munmap(reserved, kSpanBytes + kGuardAbove - floor_);
+    throw std::system_error(EEXIST, std::generic_category(), "reserve host addresses 0x10000 to 4 GiB for the guest");
+  }
+  memory_.host = host(0);
   memory_.lo = 0;
   memory_.size = UINT32_MAX;
   memory_.guard_above = kGuardAbove;
 }
 
 AddressSpace::~AddressSpace() {
-  munmap(host_, kSpanBytes + kGuardAbove);
+  munmap(host(floor_), kSpanBytes + kGuardAbove - floor_);
 }
 
 bool AddressSpace::is_free(std::uint32_t base, std::uint32_t size) const {
-  if (size == 0 || end_page(base, size) > kPageCount) {
+  if (size == 0 || base < floor_ || end_page(base, size) > kPageCount) {
     return false;
   }
   for (std::uint64_t page = first_page(base); page < end_page(base, size); ++page) {
@@ -72,9 +92,9 @@ bool AddressSpace::committed(std::uint32_t address, std::uint32_t size) const {
 }
 
 void AddressSpace::set_host(GuestRange pages, bool accessible) {
-  std::uint8_t *start = host_ + pages.address;
+  std::uint8_t *start = host(pages.address);
   if (accessible) {
-    if (mprotect(start, pages.size, PROT_READ | PROT_WRITE) != 0) {
+    if (mprotect(start, pages.size, access_) != 0) {
       throw std::system_error(errno, std::generic_category(), "commit guest pages");
     }
     return;
@@ -241,7 +261,7 @@ std::optional<std::uint32_t> AddressSpace::map_view(const SharedView &view) {
     return std::nullopt;
   }
   const auto bytes = static_cast<std::size_t>(round_up(view.size, kPageSize));
-  if (mmap(host_ + *base,
+  if (mmap(host(*base),
            bytes,
            PROT_READ | PROT_WRITE,
            (view.shared ? MAP_SHARED : MAP_PRIVATE) | MAP_FIXED,
@@ -263,7 +283,7 @@ bool AddressSpace::unmap_view(std::uint32_t base) {
     return false;
   }
   // The view's range goes back to the reservation's inaccessible anonymous pages.
-  if (mmap(host_ + base, it->second.size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED, -1, 0) ==
+  if (mmap(host(base), it->second.size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED, -1, 0) ==
       MAP_FAILED) {
     throw std::system_error(errno, std::generic_category(), "unmap a file mapping view");
   }
@@ -365,7 +385,7 @@ bool AddressSpace::read(std::uint32_t address, std::span<std::uint8_t> bytes) co
   if (!committed(address, static_cast<std::uint32_t>(bytes.size()))) {
     return false;
   }
-  std::memcpy(bytes.data(), host_ + address, bytes.size());
+  std::memcpy(bytes.data(), host(address), bytes.size());
   return true;
 }
 
@@ -374,8 +394,15 @@ std::optional<std::uint32_t> AddressSpace::read32(std::uint32_t address) const {
   if (!committed(address, 4)) {
     return std::nullopt;
   }
-  std::memcpy(&value, host_ + address, sizeof value);
+  std::memcpy(&value, host(address), sizeof value);
   return value;
+}
+
+std::atomic_ref<std::uint32_t> AddressSpace::atomic32(std::uint32_t address) const {
+  if (!committed(address, 4)) {
+    throw std::runtime_error("an interlocked operation on unmapped guest memory");
+  }
+  return std::atomic_ref(*reinterpret_cast<std::uint32_t *>(host(address)));
 }
 
 bool AddressSpace::zero(GuestRange range) const {
@@ -389,7 +416,7 @@ std::optional<std::string> AddressSpace::read_string(std::uint32_t address) cons
     if (!committed(address + i, 1)) {
       return std::nullopt;
     }
-    const std::uint8_t byte = host_[address + i];
+    const std::uint8_t byte = *host(address + i);
     if (byte == 0) {
       return text;
     }
@@ -405,7 +432,7 @@ std::optional<std::u16string> AddressSpace::read_wide_string(std::uint32_t addre
       return std::nullopt;
     }
     std::uint16_t unit = 0;
-    std::memcpy(&unit, host_ + address + i * 2, sizeof unit);
+    std::memcpy(&unit, host(address + i * 2), sizeof unit);
     if (unit == 0) {
       return text;
     }

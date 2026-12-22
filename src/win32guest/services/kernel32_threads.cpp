@@ -77,6 +77,7 @@ void suspend_thread(abi::GuestCall &call, process::Process &process) {
   const std::uint32_t previous = process.dispatcher().change([&](const kernel::Held &held) {
     return thread->suspend(held);
   });
+  process.code().interrupt();
   if (thread->id() == call.thread_id()) {
     process.threads().wait_runnable(process.threads().running(call.thread_id()));
   }

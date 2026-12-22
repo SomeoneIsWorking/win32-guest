@@ -8,9 +8,9 @@
 
 namespace win32guest::process {
 
-void GuestOverrides::add(GuestOverride entry) {
+void GuestOverrides::add(GuestOverride entry, const EntryCode &code) {
   const std::uint32_t address = entry.address;
-  if (!by_address_.try_emplace(address, Entry{std::move(entry)}).second) {
+  if (!by_address_.try_emplace(address, Entry{std::move(entry), code}).second) {
     throw std::invalid_argument(std::format("a second override at {:#010x}", address));
   }
 }

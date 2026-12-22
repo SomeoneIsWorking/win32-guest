@@ -1,6 +1,7 @@
 #pragma once
 
 #include "win32guest/imports/thunk_table.hpp"
+#include "win32guest/process/guest_engine.hpp"
 #include "win32guest/process/guest_overrides.hpp"
 
 #include "cpu.h"
@@ -16,10 +17,10 @@ namespace win32guest::process {
 
 class GuestThread;
 
-// The process's one JIT engine. Every guest thread runs through it, one at a time under the guest
+// Translated execution: the process's one JIT engine. Every guest thread runs through it, one at a time under the guest
 // lock; the running thread is the run's user, so translations are shared and a thread switch keeps
 // them.
-class GuestCode {
+class GuestCode final : public GuestEngine {
 public:
   struct Diagnostics {
     // Counts each block entry, for report(); it turns block chaining off.
@@ -34,12 +35,14 @@ public:
             const GuestOverrides &overrides,
             Diagnostics diagnostics);
 
-  // Runs `thread` from `cpu` for at most `steps` block entries.
-  X86pJitRunStatus run(X86pCpu &cpu, GuestThread &thread, std::uint64_t steps, std::string &reason);
+  // A spent run budget is a fixed count of block entries.
+  X86pJitRunStatus run(X86pCpu &cpu, GuestThread &thread, std::string &reason) override;
   // Drops any translation holding `address`, so a lookup there asks the intercept again.
-  void forget(std::uint32_t address);
+  void take_over(std::uint32_t address) override;
+  // A run budget already bounds every run.
+  void interrupt() override {}
   // The most entered guest blocks, logged, when the engine profiles.
-  void report() const;
+  void report() const override;
 
 private:
   struct EngineDeleter {

@@ -20,9 +20,13 @@ struct Thunk {
 // The guest range whose addresses stand for host code: one address per bound import, plus the
 // return address a host-initiated guest call comes back to and the one an exception handler the
 // host dispatched to returns to. The bytes there are INT3, so a thunk the
-// JIT ever executes traps instead of running whatever follows.
+// JIT ever executes traps instead of running whatever follows; the host-CPU engine puts its jumps
+// to host code there.
 class ThunkTable {
 public:
+  // Room for a jump in each slot.
+  static constexpr std::uint32_t kStride = 8;
+
   ThunkTable(memory::AddressSpace &space, const Catalog &catalog);
 
   // The thunk address for an import, made on first use; the same import always gets the same one.
@@ -32,7 +36,14 @@ public:
   }
 
   [[nodiscard]] bool contains(std::uint32_t address) const {
-    return address >= base_ && address < base_ + kCapacity * kStride;
+    return address >= begin() && address < end();
+  }
+  // The range, one slot every kStride bytes.
+  [[nodiscard]] std::uint32_t begin() const {
+    return base_;
+  }
+  [[nodiscard]] std::uint32_t end() const {
+    return base_ + kCapacity * kStride;
   }
   [[nodiscard]] std::uint32_t return_address() const {
     return base_;
@@ -47,8 +58,6 @@ public:
   void report() const;
 
 private:
-  // Room for a jump in each slot.
-  static constexpr std::uint32_t kStride = 8;
   static constexpr std::uint32_t kReserved = 2;
   static constexpr std::uint32_t kCapacity = 0x10000;
 

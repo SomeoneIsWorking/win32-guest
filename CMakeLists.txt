@@ -166,6 +166,13 @@ add_library(win32guest STATIC
   src/win32guest/user/window_classes.cpp
   src/win32guest/user/windows.cpp
 )
+# Guest code run by the host processor (Execution::kHostCpu).
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+  enable_language(ASM)
+  target_sources(win32guest PRIVATE src/win32guest/process/host_code.cpp src/win32guest/process/host_cpu_entry.S)
+else()
+  target_sources(win32guest PRIVATE src/win32guest/process/host_code_unsupported.cpp)
+endif()
 # WinHTTP runs over libcurl.
 find_package(CURL 7.85 QUIET)
 if(NOT CURL_FOUND)

@@ -2,6 +2,7 @@
 
 #include "cpu.h"
 
+#include <atomic>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -70,7 +71,16 @@ struct RegionInfo {
 // protection they record; reserved and free pages fault.
 class AddressSpace {
 public:
-  AddressSpace();
+  // Where the reservation lies in the host's address space.
+  enum class Placement : std::uint8_t {
+    kAnywhere,
+    // Guest address N is host address N and committed pages are executable, as the host CPU running
+    // guest code needs. The host leaves the first 64 KiB unmapped, so a guest null access faults.
+    kIdentity,
+  };
+  // Throws std::system_error when the reservation cannot be made; at kIdentity nothing already mapped
+  // is ever replaced.
+  explicit AddressSpace(Placement placement);
   ~AddressSpace();
   AddressSpace(const AddressSpace &) = delete;
   AddressSpace &operator=(const AddressSpace &) = delete;
@@ -113,6 +123,9 @@ public:
   [[nodiscard]] std::optional<std::uint32_t> read32(std::uint32_t address) const;
   [[nodiscard]] bool write32(std::uint32_t address, std::uint32_t value) const;
   [[nodiscard]] bool write64(std::uint32_t address, std::uint64_t value) const;
+  // The word at `address` for an atomic operation: guest code on the host CPU works on the same word at
+  // the same time. Throws std::runtime_error when it is not committed.
+  [[nodiscard]] std::atomic_ref<std::uint32_t> atomic32(std::uint32_t address) const;
   [[nodiscard]] bool zero(GuestRange range) const;
   // A NUL-terminated byte string of at most kStringLimit bytes; empty when unterminated or unmapped.
   [[nodiscard]] std::optional<std::string> read_string(std::uint32_t address) const;
@@ -138,7 +151,16 @@ private:
   void allocate(std::uint32_t base, std::uint32_t size, RegionType type, std::uint32_t protect);
   void set_host(GuestRange pages, bool accessible);
 
-  std::uint8_t *host_ = nullptr;
+  // The host address of guest `address`: at kIdentity the reservation's base is the null pointer, which
+  // C++ pointer arithmetic may not start from.
+  [[nodiscard]] std::uint8_t *host(std::uint32_t address) const {
+    return reinterpret_cast<std::uint8_t *>(base_ + address); // NOLINT(performance-no-int-to-ptr)
+  }
+
+  std::uintptr_t base_ = 0;
+  // The first guest address the host reservation covers.
+  std::uint32_t floor_;
+  int access_;
   std::vector<PageState> states_;
   std::vector<std::uint32_t> protects_;
   std::map<std::uint32_t, Allocation> allocations_;

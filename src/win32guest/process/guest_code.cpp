@@ -17,6 +17,8 @@ namespace {
 constexpr std::size_t kCodeBytes = std::size_t{512} << 20;
 constexpr std::size_t kCacheBlocks = std::size_t{1} << 21;
 constexpr std::size_t kReasonBytes = 256;
+// Block entries a thread runs before it offers the guest lock to the others.
+constexpr std::uint64_t kStepsPerRun = 1u << 16;
 constexpr std::uint32_t kProfiledBlocks = std::uint32_t{1} << 20;
 constexpr std::uint32_t kReportedBlocks = 40;
 
@@ -67,9 +69,10 @@ void GuestCode::translated(void *user, std::uint32_t guest_eip, const void *host
   static_cast<void>(std::fflush(file));
 }
 
-X86pJitRunStatus GuestCode::run(X86pCpu &cpu, GuestThread &thread, std::uint64_t steps, std::string &reason) {
+X86pJitRunStatus GuestCode::run(X86pCpu &cpu, GuestThread &thread, std::string &reason) {
   std::array<char, kReasonBytes> text{};
-  const X86pJitRunStatus status = x86p_jit_engine_run(engine_.get(), &cpu, &thread, steps, text.data(), text.size());
+  const X86pJitRunStatus status =
+      x86p_jit_engine_run(engine_.get(), &cpu, &thread, kStepsPerRun, text.data(), text.size());
   reason = text.data();
   return status;
 }
@@ -97,7 +100,7 @@ void GuestCode::report() const {
   }
 }
 
-void GuestCode::forget(std::uint32_t address) {
+void GuestCode::take_over(std::uint32_t address) {
   x86p_jit_engine_invalidate(engine_.get(), address, address + 1);
 }
 

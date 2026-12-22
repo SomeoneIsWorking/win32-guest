@@ -14,35 +14,25 @@ constexpr std::uint32_t kTlsOutOfIndexes = 0xffffffff;
 
 // Each returns the new value; `exchange` (InterlockedExchange*) returns the old one.
 void interlocked_increment(abi::GuestCall &call, process::Process & /*process*/) {
-  const std::uint32_t value = load32(call.memory(), call.arg(0)) + 1;
-  store32(call.memory(), call.arg(0), value);
-  call.ret(value);
+  call.ret(call.memory().atomic32(call.arg(0)).fetch_add(1) + 1);
 }
 
 void interlocked_decrement(abi::GuestCall &call, process::Process & /*process*/) {
-  const std::uint32_t value = load32(call.memory(), call.arg(0)) - 1;
-  store32(call.memory(), call.arg(0), value);
-  call.ret(value);
+  call.ret(call.memory().atomic32(call.arg(0)).fetch_sub(1) - 1);
 }
 
 void interlocked_exchange(abi::GuestCall &call, process::Process & /*process*/) {
-  const std::uint32_t old = load32(call.memory(), call.arg(0));
-  store32(call.memory(), call.arg(0), call.arg(1));
-  call.ret(old);
+  call.ret(call.memory().atomic32(call.arg(0)).exchange(call.arg(1)));
 }
 
 void interlocked_exchange_add(abi::GuestCall &call, process::Process & /*process*/) {
-  const std::uint32_t old = load32(call.memory(), call.arg(0));
-  store32(call.memory(), call.arg(0), old + call.arg(1));
-  call.ret(old);
+  call.ret(call.memory().atomic32(call.arg(0)).fetch_add(call.arg(1)));
 }
 
 void interlocked_compare_exchange(abi::GuestCall &call, process::Process & /*process*/) {
-  const std::uint32_t old = load32(call.memory(), call.arg(0));
-  if (old == call.arg(2)) {
-    store32(call.memory(), call.arg(0), call.arg(1));
-  }
-  call.ret(old);
+  std::uint32_t value = call.arg(2);
+  static_cast<void>(call.memory().atomic32(call.arg(0)).compare_exchange_strong(value, call.arg(1)));
+  call.ret(value);
 }
 
 // SLIST_HEADER on x86: the first entry, then a 16-bit depth and a 16-bit sequence number.

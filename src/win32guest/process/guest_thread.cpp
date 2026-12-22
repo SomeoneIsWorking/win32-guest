@@ -15,8 +15,6 @@
 namespace win32guest::process {
 namespace {
 
-// Block entries a thread runs before it offers the guest lock to the others.
-constexpr std::uint64_t kStepsPerRun = 1u << 16;
 constexpr int kStopFrames = 12;
 // User-mode FS selector of a 32-bit Windows thread.
 constexpr std::uint16_t kTebSelector = 0x3b;
@@ -164,6 +162,15 @@ GuestThread::StackBlock::~StackBlock() {
   thread_.cpu_.reg[kX86pEsp] += reserved_;
 }
 
+bool GuestThread::offer_turn() {
+  if (process_.guest_lock().turns().on()) {
+    TurnLog::note_release(TurnLog::kRunBudget, 0);
+  }
+  static_cast<void>(process_.guest_lock().yield());
+  process_.threads().wait_runnable(*this);
+  return !process_.exit_requested();
+}
+
 std::uint32_t GuestThread::call(std::uint32_t address, std::span<const std::uint32_t> args) {
   return run_call(address, std::nullopt, args);
 }
@@ -192,14 +199,9 @@ GuestThread::run_call(std::uint32_t address, std::optional<std::uint32_t> self, 
   cpu_.eip = address;
   for (;;) {
     std::string reason;
-    const X86pJitRunStatus status = process_.code().run(cpu_, *this, kStepsPerRun, reason);
+    const X86pJitRunStatus status = process_.code().run(cpu_, *this, reason);
     if (status == kX86pRunBudget) {
-      if (process_.guest_lock().turns().on()) {
-        TurnLog::note_release(TurnLog::kRunBudget, 0);
-      }
-      static_cast<void>(process_.guest_lock().yield());
-      process_.threads().wait_runnable(*this);
-      if (process_.exit_requested()) {
+      if (!offer_turn()) {
         break;
       }
       continue;

@@ -20,7 +20,7 @@
 #include "win32guest/memory/guest_heaps.hpp"
 #include "win32guest/net/winsock.hpp"
 #include "win32guest/process/environment.hpp"
-#include "win32guest/process/guest_code.hpp"
+#include "win32guest/process/guest_engine.hpp"
 #include "win32guest/process/guest_lock.hpp"
 #include "win32guest/process/guest_overrides.hpp"
 #include "win32guest/process/guest_thread.hpp"
@@ -82,6 +82,9 @@ struct ProcessOptions {
   // DirectSoundCreate fails with DSERR_NODRIVER while CoCreateInstance's DirectSound still plays:
   // a program's movie codec, which opens its own device that way, runs its movies silent.
   bool refuse_direct_sound_create = false;
+  // What executes guest instructions. The host CPU takes a host program linked as PIE, so the guest's
+  // addresses are free in it, and refuses the JIT's diagnostics below.
+  Execution execution = Execution::kTranslated;
   // The JIT counts each guest block entry; GuestCode::report() logs the hottest.
   bool profile_blocks = false;
   // GuestCode writes /tmp/perf-<pid>.map, so perf charges translated code to guest blocks.
@@ -132,13 +135,14 @@ public:
   [[nodiscard]] imports::ThunkTable &thunks() {
     return thunks_;
   }
-  [[nodiscard]] GuestCode &code() {
-    return code_;
+  [[nodiscard]] GuestEngine &code() {
+    return *code_;
   }
   [[nodiscard]] GuestOverrides &overrides() {
     return overrides_;
   }
-  // Held by the running guest thread; a service that blocks releases it (GuestLock::Released).
+  // Held by a guest thread in a host service, and under the JIT in guest code too; a service that blocks releases it
+  // (GuestLock::Released).
   [[nodiscard]] GuestLock &guest_lock() {
     return guest_lock_;
   }
@@ -356,8 +360,8 @@ private:
   registry::Registry registry_;
   imports::ThunkTable thunks_;
   GuestOverrides overrides_;
-  GuestCode code_;
   GuestLock guest_lock_;
+  std::unique_ptr<GuestEngine> code_;
   loader::ModuleLoader loader_;
   const image::MappedImage &executable_;
   std::uint32_t peb_;

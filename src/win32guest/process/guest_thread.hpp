@@ -24,7 +24,7 @@ std::string frame_chain(const memory::AddressSpace &memory, std::uint32_t frame)
 class Process;
 
 // One guest thread: its CPU, stack and thread environment block (at FS). Guest code runs only
-// inside call(), through the process's GuestCode, while the caller holds the guest lock; a spent
+// inside call(), through the process's GuestEngine, while the caller holds the guest lock; a spent
 // run budget yields the lock to the other guest threads.
 class GuestThread {
 public:
@@ -75,6 +75,10 @@ public:
     std::uint32_t address_;
   };
 
+  // Lets the other guest threads run, then waits while this one is suspended; false when the process
+  // exits. The caller holds the guest lock.
+  bool offer_turn();
+
   [[nodiscard]] std::uint32_t teb() const {
     return teb_;
   }
@@ -96,7 +100,7 @@ public:
   std::optional<std::uint32_t> take_exit() {
     return std::exchange(exit_code_, std::nullopt);
   }
-  // GuestCode's dispatch for this thread: the host service at a thunk, or the end of a call.
+  // The engine's dispatch for this thread: the host service at a thunk, or the end of a call.
   X86pJitDispatchResult service(X86pCpu &cpu);
   // The dispatch at an overridden address: the handler, then the return unless it transferred.
   X86pJitDispatchResult run_override(const GuestOverride &entry, X86pCpu &cpu);
