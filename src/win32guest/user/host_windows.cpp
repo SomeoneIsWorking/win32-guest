@@ -172,7 +172,10 @@ HostInput HostWindows::take_events(const std::function<bool(const SDL_Event &)> 
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
       if (const std::optional<std::uint32_t> button = mouse_button(event.button.button)) {
-        input.mouse.push_back({.kind = MouseChange::Kind::Button, .button = *button, .pressed = event.button.down});
+        input.mouse.push_back({.kind = MouseChange::Kind::Button,
+                               .button = *button,
+                               .pressed = event.button.down,
+                               .window = event.button.windowID});
       }
       break;
     default:

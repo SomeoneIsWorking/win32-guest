@@ -4,6 +4,7 @@
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 #include "win32guest/services/keyboard_input.hpp"
+#include "win32guest/services/mouse_input.hpp"
 #include "win32guest/services/window_messages.hpp"
 
 #include <array>
@@ -48,7 +49,7 @@ bool is_key_message(std::uint32_t message) {
 }
 
 // The calling thread's next message the filter passes, after the host events are delivered and
-// its keyboard hooks have run. A key message taken off the queue moves the message-synchronized key
+// its keyboard hooks have run. A key or mouse button message taken off the queue moves the message-synchronized key
 // state.
 std::optional<user::Message>
 next_message(Process &process, std::uint32_t thread, const user::MessageFilter &filter, bool remove) {
@@ -61,6 +62,9 @@ next_message(Process &process, std::uint32_t thread, const user::MessageFilter &
     const user::ScanCode scan = scan_code_of(message->lparam);
     const bool down = message->message == kWmKeyDown || message->message == kWmSysKeyDown;
     process.keyboard().synchronized.press(user::side_key(static_cast<std::uint8_t>(message->wparam), scan), down);
+  }
+  if (message && remove) {
+    synchronize_mouse_button(process, *message);
   }
   return message;
 }

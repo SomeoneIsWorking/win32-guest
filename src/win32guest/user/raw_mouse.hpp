@@ -15,6 +15,7 @@ struct MouseChange {
   std::int32_t y = 0;         // Motion: vertical mickeys; Wheel: the wheel's travel
   std::uint32_t button = 0;   // Button: 0 left, 1 right, 2 middle, 3 and 4 the side buttons
   bool pressed = false;       // Button
+  std::uint32_t window = 0;   // Button: the id of the host window under the host's pointer
   std::uint32_t time = 0;     // the tick count it happened at
   std::uint32_t sequence = 0; // the raw mouse numbers its changes in order
 };

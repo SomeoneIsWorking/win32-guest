@@ -38,6 +38,7 @@
 #include "win32guest/user/keyboard_hooks.hpp"
 #include "win32guest/user/keyboard_state.hpp"
 #include "win32guest/user/message_queues.hpp"
+#include "win32guest/user/mouse_clicks.hpp"
 #include "win32guest/user/raw_mouse.hpp"
 #include "win32guest/user/user_handles.hpp"
 #include "win32guest/user/window_classes.hpp"
@@ -193,6 +194,9 @@ public:
   }
   [[nodiscard]] user::KeyboardHooks &keyboard_hooks() {
     return keyboard_hooks_;
+  }
+  [[nodiscard]] user::MouseClicks &mouse_clicks() {
+    return mouse_clicks_;
   }
   [[nodiscard]] user::RawMouse &raw_mouse() {
     return raw_mouse_;
@@ -350,6 +354,7 @@ private:
   user::WindowClasses window_classes_;
   user::MessageQueues message_queues_;
   user::RawMouse raw_mouse_;
+  user::MouseClicks mouse_clicks_;
   user::Keyboard keyboard_;
   user::KeyboardHooks keyboard_hooks_;
   com::GuestVtables security_tables_;

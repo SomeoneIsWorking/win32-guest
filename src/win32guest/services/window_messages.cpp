@@ -3,6 +3,7 @@
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 #include "win32guest/services/keyboard_input.hpp"
+#include "win32guest/services/mouse_input.hpp"
 
 #include <array>
 #include <format>
@@ -96,7 +97,7 @@ bool destroy_window(process::Process &process, std::uint32_t thread, std::uint32
 }
 
 user::ScanCode scan_code_of(std::uint32_t lparam) {
-  return {.code = static_cast<std::uint8_t>((lparam >> 16) & 0xffU), .extended = (lparam & (1U << 24)) != 0};
+  return {.code = static_cast<std::uint8_t>((lparam >> 16U) & 0xffU), .extended = (lparam & (1U << 24U)) != 0};
 }
 
 void deliver_host_events(process::Process &process, std::uint32_t thread) {
@@ -159,6 +160,9 @@ void deliver_host_events(process::Process &process, std::uint32_t thread) {
   for (user::MouseChange change : input.mouse) {
     change.time = time;
     process.raw_mouse().publish(change);
+    if (change.kind == user::MouseChange::Kind::Button) {
+      route_mouse_button(process, change);
+    }
   }
   for (const user::PadChange &change : input.pads) {
     process.gamepads().apply(change);

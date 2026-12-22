@@ -42,7 +42,7 @@ public:
 private:
   std::uint32_t starts_ = 0;
   static std::uint64_t key(std::uint32_t thread, ThreadBuffer kind) {
-    return (static_cast<std::uint64_t>(thread) << 8) | static_cast<std::uint8_t>(kind);
+    return (static_cast<std::uint64_t>(thread) << 8U) | static_cast<std::uint8_t>(kind);
   }
 
   std::unordered_map<std::uint64_t, std::uint32_t> buffers_;

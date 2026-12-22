@@ -29,7 +29,7 @@ class Process;
 class GuestThread {
 public:
   // A thread's stack unless CreateThread asks for more.
-  static constexpr std::uint32_t kDefaultStackBytes = 1u << 20;
+  static constexpr std::uint32_t kDefaultStackBytes = 1U << 20U;
   // The x87 control word Windows starts an x86 thread with: 53-bit precision, every exception masked.
   static constexpr std::uint16_t kX87Control = 0x027f;
 
