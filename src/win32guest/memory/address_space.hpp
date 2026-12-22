@@ -15,8 +15,9 @@ namespace win32guest::memory {
 inline constexpr std::uint32_t kPageSize = 0x1000;
 // Windows places every allocation on this boundary.
 inline constexpr std::uint32_t kAllocationGranularity = 0x10000;
-// Unmapped bytes past the 4 GiB span, so the JIT may drop the bounds check on the last access.
-inline constexpr std::uint32_t kGuardAbove = 0x10000;
+// Unmapped host bytes on each side of the 4 GiB span, and guest bytes inside each of its ends that are
+// never allocated: the JIT drops the bounds check and leaves small displacements to the host's addressing.
+inline constexpr std::uint32_t kEdgeGuard = 0x10000;
 // Lowest address an image that lost its preferred base, or any unplaced allocation, is given.
 inline constexpr std::uint32_t kFloatingFloor = 0x10000000;
 // End of the 2 GiB user range; process structures are placed top-down below it, as Windows does.
@@ -158,8 +159,8 @@ private:
   }
 
   std::uintptr_t base_ = 0;
-  // The first guest address the host reservation covers.
-  std::uint32_t floor_;
+  void *reservation_ = nullptr;
+  std::size_t reservation_bytes_ = 0;
   int access_;
   std::vector<PageState> states_;
   std::vector<std::uint32_t> protects_;

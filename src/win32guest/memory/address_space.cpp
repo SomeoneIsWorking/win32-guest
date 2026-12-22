@@ -32,8 +32,7 @@ std::uint64_t round_up(std::uint64_t value, std::uint64_t step) {
 } // namespace
 
 AddressSpace::AddressSpace(Placement placement)
-    : floor_(placement == Placement::kIdentity ? kLowestAllocation : 0),
-      access_(PROT_READ | PROT_WRITE | (placement == Placement::kIdentity ? PROT_EXEC : 0)),
+    : access_(PROT_READ | PROT_WRITE | (placement == Placement::kIdentity ? PROT_EXEC : 0)),
       states_(kPageCount, PageState::Free), protects_(kPageCount, 0) {
   int flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE;
   if (placement == Placement::kIdentity) {
@@ -43,32 +42,38 @@ AddressSpace::AddressSpace(Placement placement)
     throw std::system_error(ENOTSUP, std::generic_category(), "reserve the guest's own addresses");
 #endif
   }
-  void *reserved = mmap(host(floor_), kSpanBytes + kGuardAbove - floor_, PROT_NONE, flags, -1, 0);
-  if (reserved == MAP_FAILED) {
+  // At kIdentity the host itself keeps the first 64 KiB, and what lies below 0, inaccessible.
+  void *wanted = placement == Placement::kIdentity ? host(kLowestAllocation) : nullptr;
+  reservation_bytes_ =
+      placement == Placement::kIdentity ? kSpanBytes + kEdgeGuard - kLowestAllocation : kSpanBytes + 2ULL * kEdgeGuard;
+  reservation_ = mmap(wanted, reservation_bytes_, PROT_NONE, flags, -1, 0);
+  if (reservation_ == MAP_FAILED) {
     throw std::system_error(errno,
                             std::generic_category(),
                             placement == Placement::kIdentity
                                 ? "reserve host addresses 0x10000 to 4 GiB for the guest (the program must be PIE)"
                                 : "reserve the 4 GiB guest address space");
   }
-  base_ = reinterpret_cast<std::uintptr_t>(reserved) - floor_;
-  if (placement == Placement::kIdentity && base_ != 0) {
+  if (placement == Placement::kAnywhere) {
+    base_ = reinterpret_cast<std::uintptr_t>(reservation_) + kEdgeGuard;
+  } else if (reservation_ != wanted) {
     // A kernel older than MAP_FIXED_NOREPLACE takes the address as a hint.
-    munmap(reserved, kSpanBytes + kGuardAbove - floor_);
+    munmap(reservation_, reservation_bytes_);
     throw std::system_error(EEXIST, std::generic_category(), "reserve host addresses 0x10000 to 4 GiB for the guest");
   }
   memory_.host = host(0);
   memory_.lo = 0;
   memory_.size = UINT32_MAX;
-  memory_.guard_above = kGuardAbove;
+  memory_.guard_above = kEdgeGuard;
+  memory_.edge_guard = kEdgeGuard;
 }
 
 AddressSpace::~AddressSpace() {
-  munmap(host(floor_), kSpanBytes + kGuardAbove - floor_);
+  munmap(reservation_, reservation_bytes_);
 }
 
 bool AddressSpace::is_free(std::uint32_t base, std::uint32_t size) const {
-  if (size == 0 || base < floor_ || end_page(base, size) > kPageCount) {
+  if (size == 0 || base < kLowestAllocation || end_page(base, size) > kPageCount - kEdgeGuard / kPageSize) {
     return false;
   }
   for (std::uint64_t page = first_page(base); page < end_page(base, size); ++page) {
