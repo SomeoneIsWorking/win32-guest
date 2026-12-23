@@ -15,6 +15,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -86,6 +87,7 @@ struct Context {
   abi::GuestCall &call;
   process::Process &process;
   Bridge &bridge;
+  bool creates = false; // the method makes a new object rather than handing out one there is
 };
 
 // One guest argument dword as the host method takes it, and what it writes back after the call.
@@ -125,8 +127,10 @@ template <Interface I> struct Argument<I **> {
   }
   void finish(Context &context) const {
     if (address != 0) {
-      services::store32(
-          context.call.memory(), address, context.bridge.guest(context.process, value, interface_slots<I>()));
+      services::store32(context.call.memory(),
+                        address,
+                        context.creates ? context.bridge.created(context.process, value, interface_slots<I>())
+                                        : context.bridge.guest(context.process, value, interface_slots<I>()));
     }
   }
   std::uint32_t address;
@@ -220,6 +224,9 @@ template <> struct Argument<D3DPRESENT_PARAMETERS *> {
   void finish(Context &context) const;
   std::uint32_t address;
   std::optional<D3DPRESENT_PARAMETERS> value; // empty for a null argument
+  // The refresh rate asked for with a full screen that a window over the display stands in for
+  // (ProcessOptions::display_modes), and the guest reads back.
+  std::optional<UINT> display_refresh;
 };
 
 // D3DDEVICE_CREATION_PARAMETERS out: hFocusWindow back to the guest's HWND.
@@ -242,13 +249,13 @@ template <typename T> std::uint32_t guest_result(T value) {
 }
 
 // The stdcall guest form of a COM method: `this` and one dword per parameter, popped by the callee.
-template <auto Method> struct Forward;
+template <auto Method, bool Creates = false> struct Forward;
 
-template <typename R, typename I, typename... A, R (I::*Method)(A...)> struct Forward<Method> {
+template <typename R, typename I, typename... A, R (I::*Method)(A...), bool Creates> struct Forward<Method, Creates> {
   static constexpr std::uint8_t kArguments = 1 + sizeof...(A);
 
   static void handle(abi::GuestCall &call, process::Process &process) {
-    Context context{call, process, process.extension<Bridge>()};
+    Context context{call, process, process.extension<Bridge>(), Creates};
     I *const self = static_cast<I *>(context.bridge.host(call.arg(0)));
     if (self == nullptr) {
       throw std::runtime_error("a Direct3D 9 method called on a null object");
@@ -324,7 +331,7 @@ template <Interface I> void release(abi::GuestCall &call, process::Process &proc
 // A slot of interface I: its catalog name, then the handler and its stdcall argument count.
 #define WIN32GUEST_D3D9_SLOT(I, M)                                                                                     \
   ::win32guest::imports::Service {                                                                                     \
-    {"d3d9.dll", #I "::" #M}, &::win32guest::d3d9::Forward<&I::M>::handle,                                             \
+    {"d3d9.dll", #I "::" #M}, &::win32guest::d3d9::Forward<&I::M, std::string_view(#M).starts_with("Create")>::handle, \
         ::win32guest::d3d9::Forward<&I::M>::kArguments                                                                 \
   }
 // A slot with no handler yet: its thunk reports the method when the guest reaches it.

@@ -18,6 +18,8 @@ public:
   [[nodiscard]] void *host(std::uint32_t object) const;
   // The host object is gone; its proxy cell is reused.
   void forget(std::uint32_t object);
+  // `host` is a new object: a proxy at its address stood for one that is gone.
+  void forget_host(void *host);
 
 private:
   static constexpr std::uint32_t kCellBytes = 8;

@@ -63,13 +63,27 @@ Argument<D3DPRESENT_PARAMETERS *>::Argument(Context &context, std::uint32_t raw)
       .FullScreen_RefreshRateInHz = fields[12],
       .PresentationInterval = fields[13],
   };
+  const user::HostWindows &windows = context.process.host_windows();
+  if (!windows.display_pixels() || value->hDeviceWindow == nullptr) {
+    return;
+  }
+  windows.fill_display(static_cast<SDL_Window *>(value->hDeviceWindow), value->Windowed == FALSE);
+  if (value->Windowed == FALSE) {
+    display_refresh = value->FullScreen_RefreshRateInHz;
+    value->Windowed = TRUE;
+    value->FullScreen_RefreshRateInHz = 0;
+  }
 }
 
 void Argument<D3DPRESENT_PARAMETERS *>::finish(Context &context) const {
   if (!value) {
     return;
   }
-  const D3DPRESENT_PARAMETERS &parameters = *value;
+  D3DPRESENT_PARAMETERS parameters = *value;
+  if (display_refresh) {
+    parameters.Windowed = FALSE;
+    parameters.FullScreen_RefreshRateInHz = *display_refresh;
+  }
   const std::array<std::uint32_t, kPresentDwords> fields{
       parameters.BackBufferWidth,
       parameters.BackBufferHeight,

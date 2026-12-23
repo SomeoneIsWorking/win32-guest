@@ -47,4 +47,10 @@ void HostProxies::forget(std::uint32_t object) {
   free_.push_back(object);
 }
 
+void HostProxies::forget_host(void *host) {
+  if (const auto found = objects_.find(host); found != objects_.end()) {
+    forget(found->second);
+  }
+}
+
 } // namespace win32guest::com

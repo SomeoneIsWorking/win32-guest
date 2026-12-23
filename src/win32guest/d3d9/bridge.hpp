@@ -21,6 +21,12 @@ public:
 
   // The proxy of a host object of the interface `slots` describes; 0 for null.
   std::uint32_t guest(process::Process &process, void *host, std::span<const imports::Service> slots);
+  // The same for an object the guest has just created. The last object at its address may have gone without the
+  // guest's Release saying so: a texture's surface answers the texture's count, and goes with the texture.
+  std::uint32_t created(process::Process &process, void *host, std::span<const imports::Service> slots) {
+    proxies_.forget_host(host);
+    return guest(process, host, slots);
+  }
   // The host object behind a guest interface pointer; null for 0. Throws std::runtime_error when the
   // pointer is no live proxy.
   [[nodiscard]] void *host(std::uint32_t object) const;

@@ -45,8 +45,45 @@ void HostWindowDeleter::operator()(SDL_Window *window) const {
 }
 
 // Before any SDL start: DXVK starts SDL video at Direct3DCreate9, ahead of the first window.
-HostWindows::HostWindows(bool hidden) : hidden_(hidden) {
+static void keep_signal_handlers() {
   SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+}
+
+// The pixels to one unit of SDL's window sizes on the primary display: over 1 on a scaled desktop.
+static float primary_pixel_density() {
+  const SDL_DisplayMode *const mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+  return mode != nullptr && mode->pixel_density > 0 ? mode->pixel_density : 1.0F;
+}
+
+std::optional<Point> primary_display_pixels() {
+  keep_signal_handlers();
+  if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+    lucent::warn("windows", "no display to measure: {}", SDL_GetError());
+    return std::nullopt;
+  }
+  std::optional<Point> pixels;
+  if (const SDL_DisplayMode *const mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay()); mode != nullptr) {
+    const float density = primary_pixel_density();
+    pixels = Point{static_cast<std::int32_t>(std::lround(static_cast<float>(mode->w) * density)),
+                   static_cast<std::int32_t>(std::lround(static_cast<float>(mode->h) * density))};
+  } else {
+    lucent::warn("windows", "the primary display has no mode: {}", SDL_GetError());
+  }
+  SDL_QuitSubSystem(SDL_INIT_VIDEO);
+  return pixels;
+}
+
+HostWindows::HostWindows(bool hidden, bool display_pixels) : hidden_(hidden), display_pixels_(display_pixels) {
+  keep_signal_handlers();
+}
+
+Point HostWindows::host_size(Point size) const {
+  if (!display_pixels_) {
+    return size;
+  }
+  const float density = primary_pixel_density();
+  return {static_cast<std::int32_t>(std::lround(static_cast<float>(size.x) / density)),
+          static_cast<std::int32_t>(std::lround(static_cast<float>(size.y) / density))};
 }
 
 HostWindows::~HostWindows() {
@@ -73,8 +110,10 @@ void HostWindows::start() {
 
 HostWindow HostWindows::create(const std::string &title, Rect client) {
   start();
-  const SDL_WindowFlags flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_VULKAN;
-  HostWindow window(SDL_CreateWindow(title.c_str(), client.width(), client.height(), flags));
+  const SDL_WindowFlags flags =
+      SDL_WINDOW_HIDDEN | SDL_WINDOW_VULKAN | (display_pixels_ ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0);
+  const Point size = host_size({client.width(), client.height()});
+  HostWindow window(SDL_CreateWindow(title.c_str(), size.x, size.y, flags));
   if (!window) {
     throw std::runtime_error(std::string("create a host window: ") + SDL_GetError());
   }
@@ -95,9 +134,25 @@ void HostWindows::show(SDL_Window *window, bool shown) const {
   }
 }
 
-void HostWindows::resize(SDL_Window *window, Point size) {
-  if (!SDL_SetWindowSize(window, size.x, size.y)) {
+void HostWindows::resize(SDL_Window *window, Point size) const {
+  const Point host = host_size(size);
+  if (!SDL_SetWindowSize(window, host.x, host.y)) {
     lucent::warn("windows", "resize host window {}: {}", id(window), SDL_GetError());
+  }
+}
+
+void HostWindows::fill_display(SDL_Window *window, bool fill) const {
+  // What was last asked for: the window's own state follows it later.
+  constexpr const char *kFills = "win32guest.fills_display";
+  const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
+  if (hidden_ || SDL_GetBooleanProperty(properties, kFills, false) == fill) {
+    return;
+  }
+  SDL_SetBooleanProperty(properties, kFills, fill);
+  lucent::info("windows", "host window {} {}", id(window), fill ? "fills the display" : "stands on the desktop");
+  // No mode: full screen at the desktop's own.
+  if (!SDL_SetWindowFullscreenMode(window, nullptr) || !SDL_SetWindowFullscreen(window, fill)) {
+    lucent::warn("windows", "full screen for host window {}: {}", id(window), SDL_GetError());
   }
 }
 
@@ -133,6 +188,9 @@ HostInput HostWindows::take_events(const std::function<bool(const SDL_Event &)> 
       input.windows.push_back({HostEvent::Kind::Moved, window.windowID, value});
       break;
     case SDL_EVENT_WINDOW_RESIZED:
+      if (display_pixels_) {
+        break; // the frame is scaled to the window, so its size is the guest's alone
+      }
       input.windows.push_back({HostEvent::Kind::Resized, window.windowID, value});
       break;
     case SDL_EVENT_WINDOW_MINIMIZED:

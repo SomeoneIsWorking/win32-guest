@@ -72,6 +72,10 @@ struct ProcessOptions {
   // The guest's monitor resolution.
   std::int32_t screen_width = 1920;
   std::int32_t screen_height = 1080;
+  // The sizes Direct3D 9 lists as the display's modes; empty for the display's real ones. With sizes given, the guest
+  // works in the display's own pixels: windows are sized in them on a scaled desktop, and full screen is a window over
+  // the whole display that the frame is scaled to, at any back buffer size and with no mode change.
+  std::vector<user::Point> display_modes;
   // Host windows stay unmapped while the guest sees them shown: the mode tools run in.
   bool hidden_windows = false;
   // Sound plays through SDL's dummy driver, which takes it at the real-time rate but plays it

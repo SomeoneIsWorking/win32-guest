@@ -64,7 +64,7 @@ template <typename S> using CreateShader = HRESULT (IDirect3DDevice9::*)(const D
 
 // (this, function, shader out)
 template <typename S, CreateShader<S> Create> void create_shader(abi::GuestCall &call, process::Process &process) {
-  Context context{call, process, process.extension<Bridge>()};
+  Context context{call, process, process.extension<Bridge>(), true};
   const std::vector<DWORD> tokens = shader_tokens(call.memory(), call.arg(1));
   Argument<S **> out(context, call.arg(2));
   const HRESULT result = (device(context)->*Create)(tokens.data(), out.get());
@@ -135,7 +135,7 @@ void create_pixel_shader(abi::GuestCall &call, process::Process &process) {
 
 // (this, elements through D3DDECL_END, declaration out)
 void create_vertex_declaration(abi::GuestCall &call, process::Process &process) {
-  Context context{call, process, process.extension<Bridge>()};
+  Context context{call, process, process.extension<Bridge>(), true};
   const std::uint32_t address = call.arg(1);
   if (address == 0) {
     call.ret(static_cast<std::uint32_t>(D3DERR_INVALIDCALL));

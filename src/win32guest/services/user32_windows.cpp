@@ -64,7 +64,7 @@ void sync_host(Process &process, const user::Window &window) {
     return;
   }
   const user::Rect client = window.client_rect();
-  user::HostWindows::resize(window.host(), {client.width(), client.height()});
+  process.host_windows().resize(window.host(), {client.width(), client.height()});
   process.host_windows().show(window.host(), window.visible() && !window.iconic());
 }
 

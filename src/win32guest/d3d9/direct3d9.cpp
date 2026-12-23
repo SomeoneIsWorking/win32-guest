@@ -1,3 +1,4 @@
+#include "win32guest/d3d9/adapter_modes.hpp"
 #include "win32guest/d3d9/method_marshal.hpp"
 
 #include <lucent/log.h>
@@ -54,9 +55,9 @@ constexpr std::array kDirect3D9{
     WIN32GUEST_D3D9_PENDING(IDirect3D9, RegisterSoftwareDevice),
     WIN32GUEST_D3D9_SLOT(IDirect3D9, GetAdapterCount),
     WIN32GUEST_D3D9_SLOT(IDirect3D9, GetAdapterIdentifier),
-    WIN32GUEST_D3D9_SLOT(IDirect3D9, GetAdapterModeCount),
-    WIN32GUEST_D3D9_SLOT(IDirect3D9, EnumAdapterModes),
-    WIN32GUEST_D3D9_SLOT(IDirect3D9, GetAdapterDisplayMode),
+    Service{{"d3d9.dll", "IDirect3D9::GetAdapterModeCount"}, get_adapter_mode_count, 3},
+    Service{{"d3d9.dll", "IDirect3D9::EnumAdapterModes"}, enum_adapter_modes, 5},
+    Service{{"d3d9.dll", "IDirect3D9::GetAdapterDisplayMode"}, get_adapter_display_mode, 3},
     WIN32GUEST_D3D9_SLOT(IDirect3D9, CheckDeviceType),
     WIN32GUEST_D3D9_SLOT(IDirect3D9, CheckDeviceFormat),
     WIN32GUEST_D3D9_SLOT(IDirect3D9, CheckDeviceMultiSampleType),

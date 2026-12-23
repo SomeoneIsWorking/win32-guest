@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -39,13 +40,18 @@ struct HostInput {
   std::vector<PadChange> pads;
 };
 
+// The primary display's size in its own pixels, whatever the desktop's scale; empty without a display.
+std::optional<Point> primary_display_pixels();
+
 // The host's window system, SDL3 video, started with the first window and used only from the
 // process's main thread, the host's main thread. In hidden mode every
 // window stays unmapped and the guest still sees it shown. It keeps SDL from taking SIGINT and
 // SIGTERM, which no guest could answer.
 class HostWindows {
 public:
-  explicit HostWindows(bool hidden);
+  // With `display_pixels`, windows are sized in the display's own pixels, the frame is scaled to the
+  // window and only the guest changes its window's size; else in the desktop's scaled units.
+  HostWindows(bool hidden, bool display_pixels);
   ~HostWindows();
   HostWindows(const HostWindows &) = delete;
   HostWindows &operator=(const HostWindows &) = delete;
@@ -58,9 +64,14 @@ public:
   static std::uint32_t id(SDL_Window *window);
   void show(SDL_Window *window, bool shown) const;
   // The host places its windows, so only the client size follows the guest.
-  static void resize(SDL_Window *window, Point size);
+  void resize(SDL_Window *window, Point size) const;
+  // Full screen at the desktop's own mode, or back to a window of the size last set. A hidden window stays as it is.
+  void fill_display(SDL_Window *window, bool fill) const;
   static void retitle(SDL_Window *window, const std::string &title);
 
+  [[nodiscard]] bool display_pixels() const {
+    return display_pixels_;
+  }
   [[nodiscard]] bool started() const {
     return started_;
   }
@@ -74,11 +85,14 @@ public:
 
 private:
   void start();
+  // `size` in the units SDL sizes windows in.
+  [[nodiscard]] Point host_size(Point size) const;
 
   void take_motion(const SDL_MouseMotionEvent &motion, HostInput &input);
   void take_wheel(float travel, HostInput &input);
 
   bool hidden_;
+  bool display_pixels_;
   bool started_ = false;
   std::uint32_t wake_event_ = 0;
   // The fractions of a mickey and of a wheel unit the host reported and no change carried yet.

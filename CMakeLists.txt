@@ -211,6 +211,7 @@ if(WIN32GUEST_D3D9)
                         "the consumer's build provisions it")
   endif()
   add_library(win32guest_d3d9 STATIC
+    src/win32guest/d3d9/adapter_modes.cpp
     src/win32guest/d3d9/bridge.cpp
     src/win32guest/d3d9/device.cpp
     src/win32guest/d3d9/device_data.cpp

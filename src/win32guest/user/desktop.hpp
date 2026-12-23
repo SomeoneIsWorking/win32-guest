@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <span>
 #include <utility>
+#include <vector>
 
 namespace win32guest::user {
 
@@ -25,14 +27,19 @@ public:
   // so window services refuse it as an invalid handle.
   static constexpr std::uint32_t kDesktopWindow = 0x00010004;
 
-  Desktop(std::int32_t width, std::int32_t height)
-      : width_(width), height_(height), cursor_{width / 2, height / 2}, clip_{0, 0, width, height} {}
+  Desktop(std::int32_t width, std::int32_t height, std::vector<Point> modes)
+      : width_(width), height_(height), modes_(std::move(modes)), cursor_{width / 2, height / 2},
+        clip_{0, 0, width, height} {}
 
   [[nodiscard]] std::int32_t width() const {
     return width_;
   }
   [[nodiscard]] std::int32_t height() const {
     return height_;
+  }
+  // The sizes offered as the monitor's modes; empty for the host display's own.
+  [[nodiscard]] std::span<const Point> modes() const {
+    return modes_;
   }
   // The monitor in screen coordinates; with no taskbar it is also the work area.
   [[nodiscard]] Rect screen() const {
@@ -82,6 +89,7 @@ public:
 private:
   std::int32_t width_;
   std::int32_t height_;
+  std::vector<Point> modes_;
   Point cursor_;
   Rect clip_;
   std::int32_t show_count_ = 0;

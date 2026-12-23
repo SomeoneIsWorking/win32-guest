@@ -50,7 +50,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `com/apartments` | each thread's COM initialisation count and apartment model | `com::Apartments` |
 | `com/guest_vtables` | guest vtables whose slots are the thunks of a slot table of catalog services, one per table | `com::GuestVtables` |
 | `com/guid` | GUIDs in memory layout, compile-time literals, guest loads and the registry text form | `com::Guid`, `com::guid` |
-| `com/host_proxies` | guest objects standing for host COM objects: one 8-byte proxy per live host object, its cell reused when the host object goes | `com::HostProxies` |
+| `com/host_proxies` | guest objects standing for host COM objects: one 8-byte proxy per live host object, its cell reused when the host object goes or a new object takes its address | `com::HostProxies` |
 | `net/winsock` | the Winsock start-up count; the block each thread's inet_ntoa and gethostbyname results live in | `net::Winsock` |
 | `net/host_socket` | a SOCKET over a non-blocking host socket: Winsock's blocking mode and SO_RCVTIMEO/SO_SNDTIMEO, which bound the layer's own waits | `net::HostSocket` |
 | `net/socket_address` | Winsock sockaddr (IPv4, IPv6 at family 23) to and from the host's | `net::host_address`, `net::guest_address` |
@@ -61,7 +61,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `text/caseless` | Windows's caseless name order (environment variables, registry names) | `text::CaselessLess` |
 | `text/code_page` | code pages 1252, 437 and UTF-8 to and from UTF-16 | `text::to_utf16`, `text::from_utf16` |
 | `time/` | the process clock (file time, 10 MHz counter, ticks), whose counters stand still while a host pause scope holds the guest (`LUCENT_DEBUG=time` logs each pause); SYSTEMTIME and the host time zone offset | `time::GuestClock`, `time::GuestClock::Pause`, `time::to_system_time` |
-| `user/desktop`, `user/geometry` | the one monitor (its HMONITOR and rectangle, which is also the work area), the cursor position and the accessibility shortcut settings; POINT and RECT | `user::Desktop`, `user::Rect` |
+| `user/desktop`, `user/geometry` | the one monitor (its HMONITOR and rectangle, which is also the work area, and the modes a port offers), the cursor position and the accessibility shortcut settings; POINT and RECT | `user::Desktop`, `user::Rect` |
 | `user/user_handles` | USER handles (HWND, HICON, HCURSOR), a namespace apart from kernel handles | `user::UserHandles` |
 | `user/icons` | LoadIcon and LoadCursor's shared handles, one per resource or stock ID | `user::Icons` |
 | `user/window_classes` | registered window classes by caseless name and by atom | `user::WindowClasses` |
@@ -69,7 +69,7 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `user/windows` | the HWNDs, the host window behind each, their Z order, and which window is active, focused, foreground and capturing | `user::Windows` |
 | `user/device_notifications` | RegisterDeviceNotification registrations, as USER handles | `user::DeviceNotification` |
 | `user/message_queues` | each thread's posted messages and quit request; the wait a poster wakes | `user::MessageQueues` |
-| `user/host_windows` | SDL3 video on the main thread: host windows (unmapped in hidden mode), sized to the guest client area and placed by the host, their window events and the mouse's motion, wheel and button changes, less the events a port's filter takes; the event wait and its wake | `user::HostWindows` |
+| `user/host_windows` | SDL3 video on the main thread: host windows (unmapped in hidden mode), sized to the guest client area (in the display's own pixels when the port offers `ProcessOptions::display_modes`) and placed by the host, or over the whole display; the primary display's size in pixels; their window events and the mouse's motion, wheel and button changes, less the events a port's filter takes; the event wait and its wake | `user::HostWindows` |
 | `user/gamepads` | the host's gamepads in XInput's four slots, SDL buttons and axes to XINPUT state, rumble | `user::Gamepads` |
 | `user/host_keys` | SDL scancodes to Windows virtual keys and set-1 scan codes (a 104/105-key keyboard, NumLock-on numpad); a key's character under the host layout and the modifiers, as TranslateMessage gives it | `user::windows_key`, `user::key_character` |
 | `user/keyboard_state` | the 256 key-state bytes (down, toggled), a side's modifier moving its two-sided key; the asynchronous state the host moves and the one the guest's taken key messages move | `user::Keyboard`, `user::KeyStates` |
@@ -96,7 +96,8 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `d3d9/bridge` (target `win32guest::d3d9`, DXVK native) | the guest's Direct3D 9: DXVK objects as guest proxies, `Direct3DCreate9` and each interface's slot table in vtable order | `d3d9::Bridge`, `d3d9::add_d3d9_services` |
 | `d3d9/method_marshal` | one guest stdcall COM call onto the DXVK method: scalars, pointer-free structures copied in and out, interfaces to and from their proxies; the only header that sees DXVK's Windows types | `d3d9::Forward`, `d3d9::Argument` |
 | `d3d9/direct3d9` | IDirect3D9: adapter, mode, format and caps queries, CreateDevice | `interface_slots<IDirect3D9>` |
-| `d3d9/parameters` | the hand-marshalled structures: D3DPRESENT_PARAMETERS and D3DDEVICE_CREATION_PARAMETERS with their windows, host and guest window handles | `d3d9::host_window`, `d3d9::guest_window` |
+| `d3d9/adapter_modes` | the display's modes as the guest reads them: the port's `ProcessOptions::display_modes`, else DXVK's | `d3d9::enum_adapter_modes` and its neighbours |
+| `d3d9/parameters` | the hand-marshalled structures: D3DPRESENT_PARAMETERS and D3DDEVICE_CREATION_PARAMETERS with their windows, full screen as a window over the display when the port offers `display_modes`, host and guest window handles | `d3d9::host_window`, `d3d9::guest_window` |
 | `d3d9/query_interface` | the slot table each IID names, for QueryInterface on any interface | `d3d9::slots_for` |
 | `d3d9/device`, `d3d9/swap_chain`, `d3d9/resources`, `d3d9/pipeline_objects` | the slot tables of IDirect3DDevice9, the swap chain, the resources (surfaces, volumes, buffers, textures) and the state block, declaration, shader and query objects | `interface_slots<I>` |
 | `d3d9/device_data` | the device methods whose guest data is an array sized by its own rule: shader token streams to the end token (comments and instructions by their lengths, shader model 2 and later), vertex declarations to D3DDECL_END, shader constants per register, Clear's rectangles, the user-pointer draws by primitive type | `d3d9::create_vertex_shader` and the other array handlers |
