@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 
@@ -87,6 +88,36 @@ int HostFile::read(std::span<std::uint8_t> bytes, std::size_t &done) const {
   done = 0;
   while (done < bytes.size()) {
     const ssize_t count = ::read(descriptor_, bytes.data() + done, bytes.size() - done);
+    if (count < 0 && errno == EINTR) {
+      continue;
+    }
+    if (count < 0) {
+      return errno;
+    }
+    if (count == 0) {
+      return 0;
+    }
+    done += static_cast<std::size_t>(count);
+  }
+  return 0;
+}
+
+bool HostFile::take_part(std::size_t size, Part &part) const {
+  struct stat host{};
+  const off_t position = ::lseek(descriptor_, 0, SEEK_CUR);
+  if (position < 0 || ::fstat(descriptor_, &host) != 0 || !S_ISREG(host.st_mode)) {
+    return false;
+  }
+  const std::uint64_t left = host.st_size > position ? static_cast<std::uint64_t>(host.st_size - position) : 0;
+  part = {static_cast<std::uint64_t>(position), static_cast<std::size_t>(std::min<std::uint64_t>(size, left))};
+  return ::lseek(descriptor_, static_cast<off_t>(part.size), SEEK_CUR) >= 0;
+}
+
+int HostFile::read_at(std::uint64_t offset, std::span<std::uint8_t> bytes, std::size_t &done) const {
+  done = 0;
+  while (done < bytes.size()) {
+    const ssize_t count =
+        ::pread(descriptor_, bytes.data() + done, bytes.size() - done, static_cast<off_t>(offset + done));
     if (count < 0 && errno == EINTR) {
       continue;
     }

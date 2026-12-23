@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <format>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <system_error>
 #include <vector>
@@ -139,6 +140,20 @@ bool seek_overlapped(abi::GuestCall &call, const files::HostFile &file, std::uin
   return true;
 }
 
+// Fills `bytes` from the file's position, with the guest lock released: the disk may take seconds, and the other guest
+// threads, the mixer among them, run on meanwhile.
+int read_from(process::Process &process,
+              const files::HostFile &file,
+              std::span<std::uint8_t> bytes,
+              std::size_t &done) {
+  files::HostFile::Part part{};
+  if (!file.take_part(bytes.size(), part)) {
+    return file.read(bytes, done);
+  }
+  const process::GuestLock::Released released(process.guest_lock());
+  return file.read_at(part.offset, bytes.first(part.size), done);
+}
+
 // (handle, buffer, count, done, overlapped)
 void read_file(abi::GuestCall &call, process::Process &process) {
   const auto file = file_arg(call, process);
@@ -148,7 +163,7 @@ void read_file(abi::GuestCall &call, process::Process &process) {
   }
   std::vector<std::uint8_t> bytes(call.arg(2));
   std::size_t done = 0;
-  const int error = file->read(bytes, done);
+  const int error = read_from(process, *file, bytes, done);
   if (error == 0 && !call.memory().write(call.arg(1), std::span(bytes).first(done))) {
     call.set_last_error(kErrorNoAccess);
     call.ret(0);

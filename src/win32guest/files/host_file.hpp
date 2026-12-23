@@ -51,6 +51,15 @@ public:
   ~HostFile() override;
 
   int read(std::span<std::uint8_t> bytes, std::size_t &done) const;
+  // The next `size` bytes, or those up to the file's end, set aside for one reader: the position moves past them, so
+  // that they can be read with read_at while others use the file. False for what has no size to divide (a device).
+  struct Part {
+    std::uint64_t offset;
+    std::size_t size;
+  };
+  [[nodiscard]] bool take_part(std::size_t size, Part &part) const;
+  // Reads at `offset`, leaving the position alone.
+  int read_at(std::uint64_t offset, std::span<std::uint8_t> bytes, std::size_t &done) const;
   int write(std::span<const std::uint8_t> bytes, std::size_t &done) const;
   // Moves the position; `position` is where it lands.
   int seek(std::int64_t distance, Origin origin, std::uint64_t &position) const;
