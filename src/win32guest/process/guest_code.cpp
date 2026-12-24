@@ -3,6 +3,12 @@
 #include "win32guest/process/guest_lock.hpp"
 #include "win32guest/process/guest_thread.hpp"
 
+#if defined(WIN32GUEST_SLICES)
+#include "win32guest/process/slice_recording.hpp"
+
+#include "slice_recorder.h"
+#endif
+
 #include <lucent/log.h>
 
 #include <csignal>
@@ -86,6 +92,10 @@ public:
   [[nodiscard]] bool from(const std::shared_ptr<Pool> &pool) const {
     return pool_ == pool;
   }
+  // The recording child's own engine: the code memory of the one it had is shared with the game.
+  void replace(X86pJitEngine *engine) {
+    engine_ = engine;
+  }
   // Whether interrupt() has asked, by its `count`, since this last said so.
   bool take_interrupt(std::uint64_t count) {
     return std::exchange(interrupts_seen_, count) != count;
@@ -105,6 +115,9 @@ GuestCode::GuestCode(const memory::AddressSpace &space,
     : space_(space), thunks_(thunks), overrides_(overrides), lock_(lock), diagnostics_(diagnostics) {
 #if defined(__aarch64__)
   handle_misaligned_accesses();
+#endif
+#if defined(WIN32GUEST_SLICES)
+  slices_ = SliceRecording::from_environment(space_);
 #endif
   if (diagnostics_.perf_map) {
     // perf looks in /tmp; TMPDIR moves the map where that directory does not exist, as on Android.
@@ -142,7 +155,7 @@ GuestCode::Engine GuestCode::make_engine() {
   }
   x86p_jit_engine_set_intercept(engine.get(), intercept, this);
   x86p_jit_engine_set_boundary(engine.get(), boundary, this);
-  x86p_jit_engine_set_dispatch(engine.get(), dispatch, nullptr);
+  x86p_jit_engine_set_dispatch(engine.get(), dispatch, this);
   if (x86p_jit_engine_set_leaves(engine.get(), leaf, this, reason.data(), reason.size()) == 0) {
     refuse("JIT leaves");
   }
@@ -257,6 +270,11 @@ int GuestCode::boundary(std::uint32_t eip, void *user) {
 // With the import log on every call goes through the dispatch, which writes it.
 X86pJitLeafFn GuestCode::leaf(std::uint32_t target, void *user) {
   const GuestCode &code = *static_cast<const GuestCode *>(user);
+#if defined(WIN32GUEST_SLICES)
+  if (code.slices_) {
+    return nullptr;
+  }
+#endif
   const imports::Thunk *const thunk = code.thunks_.at(target);
   return thunk == nullptr || thunk->service == nullptr || code.calls_channel_ ? nullptr : thunk->service->leaf;
 }
@@ -265,7 +283,42 @@ std::uint32_t GuestCode::run_stop(void *run_user) {
   return static_cast<GuestThread *>(run_user)->return_address();
 }
 
-X86pJitDispatchResult GuestCode::dispatch(X86pCpu *cpu, void * /*user*/, void *run_user) {
+#if defined(WIN32GUEST_SLICES)
+X86pJitDispatchResult GuestCode::record_call(X86pCpu &cpu, GuestThread &thread) {
+  bool started = false;
+  if (!slices_->begin_call(cpu, thread.id(), started)) {
+    return thread.service(cpu);
+  }
+  if (started) {
+    pool_->all.push_back(make_engine());
+    lease().replace(pool_->all.back().get());
+  }
+  const imports::Thunk *const thunk = thunks_.at(cpu.eip);
+  const bool leaf = thunk != nullptr && thunk->service != nullptr && thunk->service->leaf != nullptr;
+  if (leaf && SliceRecording::answers(*thunk)) {
+    const std::optional<std::uint32_t> caller = space_.read32(cpu.reg[kX86pEsp]);
+    cpu.reg[kX86pEax] = 0;
+    cpu.reg[kX86pEsp] += 4 + std::uint32_t{thunk->service->stdcall_arguments} * 4;
+    cpu.eip = caller.value_or(0);
+  } else if (thread.service(cpu) != kX86pDispatchContinue) {
+    x86p_slice_stop();
+  }
+  x86p_slice_call_end(&cpu, leaf ? 1 : 0);
+  // The unwind ends the old engine's run, and the thread goes on in the new one.
+  return started ? kX86pDispatchUnwind : kX86pDispatchContinue;
+}
+#endif
+
+// The engine calls it, in this order (X86pJitDispatchFn).
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
+X86pJitDispatchResult GuestCode::dispatch(X86pCpu *cpu, void *user, void *run_user) {
+#if defined(WIN32GUEST_SLICES)
+  if (GuestCode &code = *static_cast<GuestCode *>(user); code.slices_) {
+    return code.record_call(*cpu, *static_cast<GuestThread *>(run_user));
+  }
+#else
+  static_cast<void>(user);
+#endif
   return static_cast<GuestThread *>(run_user)->service(*cpu);
 }
 

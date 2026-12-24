@@ -23,6 +23,7 @@
 namespace win32guest::process {
 
 class GuestLock;
+class SliceRecording;
 
 // Translated execution. Guest threads run in parallel, so each host thread has a JIT engine of its own
 // while it runs guest code; one a finished thread leaves goes to the next, with its translations. The
@@ -99,6 +100,10 @@ private:
   lucent::Channel calls_channel_{GuestThread::kCallsChannel};
   std::shared_ptr<Pool> pool_ = std::make_shared<Pool>();
   std::atomic<std::uint64_t> interrupts_ = 0;
+#if defined(WIN32GUEST_SLICES)
+  X86pJitDispatchResult record_call(X86pCpu &cpu, GuestThread &thread);
+  std::unique_ptr<SliceRecording> slices_;
+#endif
   struct FileCloser {
     void operator()(std::FILE *file) const {
       static_cast<void>(std::fclose(file));

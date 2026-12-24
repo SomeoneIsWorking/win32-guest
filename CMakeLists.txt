@@ -215,6 +215,14 @@ target_include_directories(win32guest PUBLIC src)
 target_link_libraries(win32guest PUBLIC x86port_runtime lucent::lucent PRIVATE CURL::libcurl SDL3::SDL3-shared Freetype::Freetype ${WIN32GUEST_HOST_FONTS})
 target_compile_options(win32guest PRIVATE -Wall -Wextra -Werror)
 
+# A maintainer's build: records slices of guest threads for x86port's replay (process/slice_recording.hpp).
+option(WIN32GUEST_SLICES "Build the guest thread slice recorder in" OFF)
+if(WIN32GUEST_SLICES)
+  target_sources(win32guest PRIVATE src/win32guest/process/slice_recording.cpp)
+  target_compile_definitions(win32guest PUBLIC WIN32GUEST_SLICES)
+  target_link_libraries(win32guest PRIVATE x86port_slice_recorder)
+endif()
+
 # Direct3D 9 over DXVK native, for a consumer that turns it on and puts DXVK's prefix on CMAKE_PREFIX_PATH.
 option(WIN32GUEST_D3D9 "Build win32guest::d3d9 over DXVK native" OFF)
 if(WIN32GUEST_D3D9)
