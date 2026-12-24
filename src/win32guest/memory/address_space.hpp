@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <cstring>
 #include <map>
 #include <optional>
 #include <span>
@@ -121,7 +122,18 @@ public:
   // Guest memory access through x86port; false or empty when any byte is outside committed memory.
   [[nodiscard]] bool write(std::uint32_t address, std::span<const std::uint8_t> bytes) const;
   [[nodiscard]] bool read(std::uint32_t address, std::span<std::uint8_t> bytes) const;
-  [[nodiscard]] std::optional<std::uint32_t> read32(std::uint32_t address) const;
+  [[nodiscard]] std::optional<std::uint32_t> read32(std::uint32_t address) const {
+    if (!committed(address, sizeof(std::uint32_t))) {
+      return std::nullopt;
+    }
+    std::uint32_t value = 0;
+    std::memcpy(&value, host(address), sizeof value);
+    return value;
+  }
+  // The bytes themselves, for reading in place while the call lasts; null when any is outside committed memory.
+  [[nodiscard]] const std::uint8_t *view(GuestRange range) const {
+    return committed(range.address, range.size) ? host(range.address) : nullptr;
+  }
   [[nodiscard]] bool write32(std::uint32_t address, std::uint32_t value) const;
   [[nodiscard]] bool write64(std::uint32_t address, std::uint64_t value) const;
   // The word at `address` for an atomic operation: guest code on the host CPU works on the same word at
@@ -145,7 +157,18 @@ private:
   };
 
   [[nodiscard]] bool is_free(std::uint32_t base, std::uint32_t size) const;
-  [[nodiscard]] bool committed(std::uint32_t address, std::uint32_t size) const;
+  [[nodiscard]] bool committed(std::uint32_t address, std::uint32_t size) const {
+    const std::uint64_t last = static_cast<std::uint64_t>(address) + size - 1;
+    if (size == 0 || last / kPageSize >= states_.size()) {
+      return false;
+    }
+    for (std::uint64_t page = address / kPageSize; page <= last / kPageSize; ++page) {
+      if (states_[page] != PageState::Committed) {
+        return false;
+      }
+    }
+    return true;
+  }
   [[nodiscard]] std::optional<std::uint32_t> find_free(std::uint32_t size, bool top_down) const;
   // The allocation holding all of `range`, as its base.
   [[nodiscard]] std::optional<std::uint32_t> allocation_of(GuestRange range) const;
@@ -165,6 +188,8 @@ private:
   std::vector<PageState> states_;
   std::vector<std::uint32_t> protects_;
   std::map<std::uint32_t, Allocation> allocations_;
+  // No free granule lies between kFloatingFloor and here, so a search from below starts here.
+  mutable std::uint64_t lowest_free_ = kFloatingFloor;
   X86pMem memory_{};
 };
 

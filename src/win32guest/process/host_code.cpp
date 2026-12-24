@@ -223,28 +223,31 @@ public:
     state.thread = &thread;
     state.lock = &lock_;
     const pid_t host_thread = ::gettid();
+    lock_.unlock();
     for (;;) {
       std::copy_n(std::begin(cpu.reg), state.reg.size(), state.reg.begin());
       state.eip = cpu.eip;
       state.eflags = (x86p_cpu_eflags(&cpu) & kGuestFlags) | kFixedFlags;
       state.stop_signal = 0;
       state.running = host_thread;
-      lock_.unlock();
       win32guest_host_cpu_enter(&state);
-      lock_.lock();
       state.running = 0;
       const bool interrupted = state.interrupted.exchange(false);
       std::ranges::copy(state.reg, std::begin(cpu.reg));
       cpu.eip = state.eip;
       x86p_cpu_set_eflags(&cpu, state.eflags);
-      if (state.stop_signal == interrupt_signal()) {
-        return kX86pRunBudget;
-      }
-      if (state.stop_signal != 0) {
-        return stopped(state, reason);
-      }
-      if (interrupted && !thread.offer_turn()) {
-        return kX86pRunBudget;
+      if (state.stop_signal != 0 || interrupted) {
+        lock_.lock();
+        if (state.stop_signal == interrupt_signal()) {
+          return kX86pRunBudget;
+        }
+        if (state.stop_signal != 0) {
+          return stopped(state, reason);
+        }
+        if (!thread.offer_turn()) {
+          return kX86pRunBudget;
+        }
+        lock_.unlock();
       }
       if (!thunks_.contains(cpu.eip)) {
         cpu.eip += kCallBytes; // the call sits in the padding before the function
@@ -254,6 +257,7 @@ public:
       const X86pJitDispatchResult result = thread.service(cpu);
       state.floating = floating;
       if (result == kX86pDispatchUnwind) {
+        lock_.lock();
         return kX86pRunIntercept;
       }
     }

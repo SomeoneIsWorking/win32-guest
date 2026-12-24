@@ -84,18 +84,6 @@ bool AddressSpace::is_free(std::uint32_t base, std::uint32_t size) const {
   return true;
 }
 
-bool AddressSpace::committed(std::uint32_t address, std::uint32_t size) const {
-  if (size == 0 || end_page(address, size) > kPageCount) {
-    return false;
-  }
-  for (std::uint64_t page = first_page(address); page < end_page(address, size); ++page) {
-    if (states_[page] != PageState::Committed) {
-      return false;
-    }
-  }
-  return true;
-}
-
 void AddressSpace::set_host(GuestRange pages, bool accessible) {
   std::uint8_t *start = host(pages.address);
   if (accessible) {
@@ -120,13 +108,21 @@ std::optional<std::uint32_t> AddressSpace::find_free(std::uint32_t size, bool to
     return std::nullopt;
   }
   // The gaps between allocations, from the floor (or top) inward.
-  std::uint64_t floor = top_down ? kLowestAllocation : kFloatingFloor;
   if (!top_down) {
-    std::uint64_t candidate = floor;
-    for (auto it = allocations_.lower_bound(0); it != allocations_.end(); ++it) {
+    std::uint64_t candidate = lowest_free_;
+    bool lowest = true;
+    auto it = allocations_.upper_bound(static_cast<std::uint32_t>(candidate));
+    if (it != allocations_.begin()) {
+      --it; // it may reach past the candidate
+    }
+    for (; it != allocations_.end(); ++it) {
       const std::uint64_t end = static_cast<std::uint64_t>(it->first) + it->second.size;
       if (end <= candidate) {
         continue;
+      }
+      if (it->first > candidate && lowest) {
+        lowest_free_ = candidate;
+        lowest = false;
       }
       if (it->first >= candidate + bytes) {
         break;
@@ -138,6 +134,7 @@ std::optional<std::uint32_t> AddressSpace::find_free(std::uint32_t size, bool to
     }
     return std::nullopt;
   }
+  const std::uint64_t floor = kLowestAllocation;
   std::uint64_t ceiling = kUserTop;
   for (auto it = allocations_.rbegin(); it != allocations_.rend(); ++it) {
     const std::uint64_t end = static_cast<std::uint64_t>(it->first) + it->second.size;
@@ -296,6 +293,9 @@ bool AddressSpace::unmap_view(std::uint32_t base) {
     states_[page] = PageState::Free;
     protects_[page] = 0;
   }
+  if (base >= kFloatingFloor) {
+    lowest_free_ = std::min<std::uint64_t>(lowest_free_, base);
+  }
   allocations_.erase(it);
   return true;
 }
@@ -309,6 +309,9 @@ bool AddressSpace::release(std::uint32_t base) {
   for (std::uint64_t page = first_page(base); page < end_page(base, it->second.size); ++page) {
     states_[page] = PageState::Free;
     protects_[page] = 0;
+  }
+  if (base >= kFloatingFloor) {
+    lowest_free_ = std::min<std::uint64_t>(lowest_free_, base);
   }
   allocations_.erase(it);
   return true;
@@ -392,15 +395,6 @@ bool AddressSpace::read(std::uint32_t address, std::span<std::uint8_t> bytes) co
   }
   std::memcpy(bytes.data(), host(address), bytes.size());
   return true;
-}
-
-std::optional<std::uint32_t> AddressSpace::read32(std::uint32_t address) const {
-  std::uint32_t value = 0;
-  if (!committed(address, 4)) {
-    return std::nullopt;
-  }
-  std::memcpy(&value, host(address), sizeof value);
-  return value;
 }
 
 std::atomic_ref<std::uint32_t> AddressSpace::atomic32(std::uint32_t address) const {

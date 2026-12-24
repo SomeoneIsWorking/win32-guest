@@ -27,11 +27,14 @@ std::string import_key(ImportName name);
 
 struct Service {
   // `stdcall_arguments` dwords are popped on return; 0 for a function with none, or for __cdecl.
-  constexpr Service(ImportName name, Handler handler, std::uint8_t stdcall_arguments)
-      : name(name), handler(handler), stdcall_arguments(stdcall_arguments) {}
+  // `unlocked`: the handler runs without the guest lock, so it touches no process state but guest memory and
+  // what guards itself.
+  constexpr Service(ImportName name, Handler handler, std::uint8_t stdcall_arguments, bool unlocked = false)
+      : name(name), handler(handler), stdcall_arguments(stdcall_arguments), unlocked(unlocked) {}
   ImportName name;
   Handler handler;
   std::uint8_t stdcall_arguments;
+  bool unlocked;
 };
 
 // Every host service a process can bind imports to, keyed by module and symbol.

@@ -15,7 +15,12 @@ class GuestCall {
 public:
   GuestCall(X86pCpu &cpu, const memory::AddressSpace &memory) : cpu_(cpu), memory_(memory) {}
 
-  [[nodiscard]] std::uint32_t arg(unsigned index) const;
+  [[nodiscard]] std::uint32_t arg(unsigned index) const {
+    if (const auto value = memory_.read32(arg_address(index))) {
+      return *value;
+    }
+    unmapped_arg(index);
+  }
   // The NUL-terminated narrow string argument `index` points at.
   [[nodiscard]] std::string string_arg(unsigned index) const;
   [[nodiscard]] std::u16string wide_string_arg(unsigned index) const;
@@ -47,6 +52,11 @@ public:
   }
 
 private:
+  [[nodiscard]] std::uint32_t arg_address(unsigned index) const {
+    return cpu_.reg[kX86pEsp] + 4 + index * 4;
+  }
+  [[noreturn]] void unmapped_arg(unsigned index) const;
+
   X86pCpu &cpu_;
   const memory::AddressSpace &memory_;
   bool transferred_ = false;

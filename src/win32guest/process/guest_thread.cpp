@@ -7,6 +7,7 @@
 
 #include <array>
 #include <format>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -98,11 +99,16 @@ X86pJitDispatchResult GuestThread::service(X86pCpu &cpu) {
   // An override is never in the thunk range, so an import call (nearly every dispatch) skips the
   // override lookup.
   if (!thunks_.contains(cpu.eip)) {
+    const std::lock_guard running(process_.guest_lock());
     if (const GuestOverride *entry = process_.overrides().enter(cpu.eip)) {
       return run_override(*entry, cpu);
     }
   }
   imports::Thunk *thunk = thunks_.at(cpu.eip);
+  std::unique_lock running(process_.guest_lock(), std::defer_lock);
+  if (thunk == nullptr || thunk->service == nullptr || !thunk->service->unlocked) {
+    running.lock();
+  }
   abi::GuestCall call(cpu, process_.memory());
   try {
     if (cpu.eip == thunks_.handler_return_address()) {
@@ -117,11 +123,12 @@ X86pJitDispatchResult GuestThread::service(X86pCpu &cpu) {
           "unimplemented import {}!{} called from {:#010x}", thunk->dll, thunk->symbol, call.return_address()));
     }
     const std::uint32_t return_address = call.return_address();
-    lucent::debug(calls_channel_, "{}!{} from {:#010x}", thunk->dll, thunk->symbol, return_address);
-    if (process_.guest_lock().turns().on()) {
+    if (calls_channel_) {
+      lucent::debug(calls_channel_, "{}!{} from {:#010x}", thunk->dll, thunk->symbol, return_address);
+    }
+    if (running.owns_lock() && process_.guest_lock().turns().on()) {
       TurnLog::note_release(thunk->symbol, return_address);
     }
-    ++thunk->calls;
     thunk->service->handler(call, process_);
     if (!call.transferred()) {
       cpu.eip = return_address;

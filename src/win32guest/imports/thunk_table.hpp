@@ -3,10 +3,11 @@
 #include "win32guest/imports/catalog.hpp"
 #include "win32guest/memory/address_space.hpp"
 
+#include <atomic>
 #include <cstdint>
-#include <deque>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace win32guest::imports {
 
@@ -14,7 +15,6 @@ struct Thunk {
   std::string dll;
   std::string symbol;
   const Service *service = nullptr; // null: bound, but no host service implements it
-  std::uint64_t calls = 0;
 };
 
 // The guest range whose addresses stand for host code: one address per bound import, plus the
@@ -51,7 +51,7 @@ public:
   [[nodiscard]] std::uint32_t handler_return_address() const {
     return base_ + kStride;
   }
-  // The import a thunk address stands for; null for the reserved addresses and unbound slots.
+  // The import a thunk address stands for; null for the reserved addresses and unbound slots. Needs no lock.
   [[nodiscard]] Thunk *at(std::uint32_t address);
 
   // Run end: one line per module of imports bound with no host service, then the totals.
@@ -63,8 +63,10 @@ private:
 
   const Catalog &catalog_;
   std::uint32_t base_ = 0;
-  // thunks_[i] lives at base_ + (i + kReserved) * kStride; a service binding more keeps at()'s pointer valid.
-  std::deque<Thunk> thunks_;
+  // thunks_[i] lives at base_ + (i + kReserved) * kStride; it never grows past what it
+  // reserves, so at()'s pointer stays valid while a service binds more.
+  std::vector<Thunk> thunks_;
+  std::atomic<std::uint32_t> bound_ = 0; // thunks_'s size, for at()
   std::unordered_map<std::string, std::uint32_t> by_key_;
 };
 

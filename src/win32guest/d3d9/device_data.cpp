@@ -33,6 +33,30 @@ std::vector<T> read_array(const memory::AddressSpace &memory, std::uint32_t addr
   return values;
 }
 
+// An array argument the host reads during the call, where the guest has it; a copy of one the host could not read
+// there.
+template <typename T> class ArrayArgument {
+public:
+  ArrayArgument(const memory::AddressSpace &memory, std::uint32_t address, std::uint32_t count) {
+    if (count == 0 || address % alignof(T) != 0) {
+      copy_ = read_array<T>(memory, address, count);
+      data_ = copy_.data();
+      return;
+    }
+    data_ = reinterpret_cast<const T *>(memory.view({address, static_cast<std::uint32_t>(count * sizeof(T))}));
+    if (data_ == nullptr) {
+      throw std::runtime_error("a Direct3D 9 array argument is unmapped");
+    }
+  }
+  [[nodiscard]] const T *data() const {
+    return data_;
+  }
+
+private:
+  const T *data_ = nullptr;
+  std::vector<T> copy_;
+};
+
 template <typename T>
 void write_array(const memory::AddressSpace &memory, std::uint32_t address, const std::vector<T> &values) {
   if (!values.empty() &&
@@ -91,7 +115,7 @@ template <typename T, std::uint32_t Components, SetConstants<T> Set>
 void set_constants(abi::GuestCall &call, process::Process &process) {
   Context context{call, process, process.extension<Bridge>()};
   const std::uint32_t registers = call.arg(3);
-  const std::vector<T> values = read_array<T>(call.memory(), call.arg(2), constant_count(registers, Components));
+  const ArrayArgument<T> values(call.memory(), call.arg(2), constant_count(registers, Components));
   call.ret(static_cast<std::uint32_t>((device(context)->*Set)(call.arg(1), values.data(), registers)));
 }
 
@@ -231,8 +255,7 @@ void draw_primitive_up(abi::GuestCall &call, process::Process &process) {
   const auto type = static_cast<D3DPRIMITIVETYPE>(call.arg(1));
   const std::uint32_t primitives = call.arg(2);
   const std::uint32_t stride = call.arg(4);
-  const auto vertices =
-      read_array<std::uint8_t>(call.memory(), call.arg(3), std::size_t{vertex_count(type, primitives)} * stride);
+  const ArrayArgument<std::uint8_t> vertices(call.memory(), call.arg(3), vertex_count(type, primitives) * stride);
   call.ret(static_cast<std::uint32_t>(device(context)->DrawPrimitiveUP(type, primitives, vertices.data(), stride)));
 }
 
@@ -246,11 +269,9 @@ void draw_indexed_primitive_up(abi::GuestCall &call, process::Process &process) 
   const std::uint32_t primitives = call.arg(4);
   const auto index_format = static_cast<D3DFORMAT>(call.arg(6));
   const std::uint32_t stride = call.arg(8);
-  const std::size_t index_bytes = index_format == D3DFMT_INDEX32 ? 4 : 2;
-  const auto indices =
-      read_array<std::uint8_t>(call.memory(), call.arg(5), std::size_t{vertex_count(type, primitives)} * index_bytes);
-  const auto vertices =
-      read_array<std::uint8_t>(call.memory(), call.arg(7), (std::size_t{min_vertex} + vertex_span) * stride);
+  const std::uint32_t index_bytes = index_format == D3DFMT_INDEX32 ? 4 : 2;
+  const ArrayArgument<std::uint8_t> indices(call.memory(), call.arg(5), vertex_count(type, primitives) * index_bytes);
+  const ArrayArgument<std::uint8_t> vertices(call.memory(), call.arg(7), (min_vertex + vertex_span) * stride);
   call.ret(static_cast<std::uint32_t>(device(context)->DrawIndexedPrimitiveUP(
       type, min_vertex, vertex_span, primitives, indices.data(), index_format, vertices.data(), stride)));
 }
@@ -273,7 +294,6 @@ void query_get_data(abi::GuestCall &call, process::Process &process) {
   }
   thread_local std::uint32_t unready = 0;
   if (std::exchange(unready, result == S_FALSE ? call.arg(0) : 0) == call.arg(0) && result == S_FALSE) {
-    const process::GuestLock::Released released(process.guest_lock());
     std::this_thread::sleep_for(kQueryPoll);
   }
   call.ret(static_cast<std::uint32_t>(result));

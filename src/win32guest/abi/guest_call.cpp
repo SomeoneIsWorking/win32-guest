@@ -12,12 +12,8 @@ constexpr std::uint32_t kTebLastError = 0x34;
 
 } // namespace
 
-std::uint32_t GuestCall::arg(unsigned index) const {
-  const std::uint32_t address = cpu_.reg[kX86pEsp] + 4 + index * 4;
-  if (auto value = memory_.read32(address)) {
-    return *value;
-  }
-  throw std::runtime_error(std::format("argument {} at {:#010x} is unmapped", index, address));
+void GuestCall::unmapped_arg(unsigned index) const {
+  throw std::runtime_error(std::format("argument {} at {:#010x} is unmapped", index, arg_address(index)));
 }
 
 std::string GuestCall::string_arg(unsigned index) const {

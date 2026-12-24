@@ -100,7 +100,8 @@ public:
   std::optional<std::uint32_t> take_exit() {
     return std::exchange(exit_code_, std::nullopt);
   }
-  // The engine's dispatch for this thread: the host service at a thunk, or the end of a call.
+  // The engine's dispatch for this thread, called without the guest lock: the host service at a thunk, or the
+  // end of a call. It takes the lock for all but unlocked services.
   X86pJitDispatchResult service(X86pCpu &cpu);
   // The dispatch at an overridden address: the handler, then the return unless it transferred.
   X86pJitDispatchResult run_override(const GuestOverride &entry, X86pCpu &cpu);

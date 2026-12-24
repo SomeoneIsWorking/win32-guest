@@ -309,10 +309,11 @@ std::uint32_t Process::run() {
   if (failure_) {
     throw std::runtime_error(*failure_);
   }
-  if (!exit_code_) {
+  const std::optional<std::uint32_t> code = exit_code();
+  if (!code) {
     throw std::logic_error("the process ended without an exit code");
   }
-  return *exit_code_;
+  return *code;
 }
 
 std::string Process::full_guest_path(std::string_view path) const {

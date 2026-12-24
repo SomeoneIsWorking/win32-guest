@@ -81,7 +81,6 @@ private:
   static int intercept(const X86pCpu *cpu, void *user, void *run_user);
   static int boundary(std::uint32_t eip, void *user);
   static std::uint32_t run_stop(void *run_user);
-  // Runs the thread's service under the guest lock.
   static X86pJitDispatchResult dispatch(X86pCpu *cpu, void *user, void *run_user);
   [[nodiscard]] bool stops_at(std::uint32_t eip) const {
     return thunks_.contains(eip) || overrides_.contains(eip);

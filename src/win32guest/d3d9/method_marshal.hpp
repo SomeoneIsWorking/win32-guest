@@ -101,6 +101,15 @@ template <Scalar T> T scalar(std::uint32_t raw) {
   }
 }
 
+// Whether an argument needs only guest memory and the proxies there are, so that a method of such arguments runs
+// without the guest lock: DXVK guards a device made for several threads itself, as Windows' does.
+template <typename T> inline constexpr bool kLockFree = false;
+template <Scalar T> inline constexpr bool kLockFree<T> = true;
+template <Interface I> inline constexpr bool kLockFree<I *> = true;
+template <typename T>
+  requires Plain<std::remove_const_t<T>>::value
+inline constexpr bool kLockFree<T *> = true;
+
 template <Scalar T> struct Argument<T> {
   Argument(Context & /*context*/, std::uint32_t raw) : value(scalar<T>(raw)) {}
   T get() const {
@@ -253,6 +262,7 @@ template <auto Method, bool Creates = false> struct Forward;
 
 template <typename R, typename I, typename... A, R (I::*Method)(A...), bool Creates> struct Forward<Method, Creates> {
   static constexpr std::uint8_t kArguments = 1 + sizeof...(A);
+  static constexpr bool kUnlocked = (kLockFree<A> && ...);
 
   static void handle(abi::GuestCall &call, process::Process &process) {
     Context context{call, process, process.extension<Bridge>(), Creates};
@@ -332,7 +342,7 @@ template <Interface I> void release(abi::GuestCall &call, process::Process &proc
 #define WIN32GUEST_D3D9_SLOT(I, M)                                                                                     \
   ::win32guest::imports::Service {                                                                                     \
     {"d3d9.dll", #I "::" #M}, &::win32guest::d3d9::Forward<&I::M, std::string_view(#M).starts_with("Create")>::handle, \
-        ::win32guest::d3d9::Forward<&I::M>::kArguments                                                                 \
+        ::win32guest::d3d9::Forward<&I::M>::kArguments, ::win32guest::d3d9::Forward<&I::M>::kUnlocked                  \
   }
 // A slot with no handler yet: its thunk reports the method when the guest reaches it.
 #define WIN32GUEST_D3D9_PENDING(I, M) ::win32guest::imports::Service{{"d3d9.dll", #I "::" #M}, nullptr, 0}

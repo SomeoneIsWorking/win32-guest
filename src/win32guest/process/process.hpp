@@ -44,6 +44,7 @@
 #include "win32guest/user/window_classes.hpp"
 #include "win32guest/user/windows.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -53,6 +54,8 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -128,7 +131,7 @@ public:
   // every attached image that has not disabled thread calls.
   void notify_thread(GuestThread &thread, std::uint32_t reason);
   [[nodiscard]] bool exit_requested() const {
-    return exit_code_.has_value();
+    return exit_code_.load(std::memory_order_acquire).has_value();
   }
   [[nodiscard]] std::optional<std::uint32_t> exit_code() const {
     return exit_code_;
@@ -297,10 +300,15 @@ public:
   [[nodiscard]] std::uint32_t command_line_wide() const {
     return command_line_wide_;
   }
-  // The port's extension of type T; throws std::logic_error when the port gave none.
+  // The port's extension of type T, one of those the options gave; throws std::logic_error when the port gave none.
   template <class T> [[nodiscard]] T &extension() {
     for (const auto &candidate : extensions_) {
-      if (auto *found = dynamic_cast<T *>(candidate.get())) {
+      if constexpr (std::is_final_v<T>) { // no cast: services ask on every call
+        HostExtension &extension = *candidate;
+        if (typeid(extension) == typeid(T)) {
+          return static_cast<T &>(extension);
+        }
+      } else if (auto *found = dynamic_cast<T *>(candidate.get())) {
         return *found;
       }
     }
@@ -381,7 +389,7 @@ private:
   std::uint32_t command_line_wide_ = 0;
   std::uint32_t unhandled_filter_ = 0;
   std::uint32_t error_mode_ = 0;
-  std::optional<std::uint32_t> exit_code_;
+  std::atomic<std::optional<std::uint32_t>> exit_code_{std::nullopt}; // read with no lock by unlocked services
   std::optional<std::string> failure_;
   std::vector<std::unique_ptr<HostExtension>> extensions_;
   std::vector<std::unique_ptr<HostEventFilter>> host_event_filters_;

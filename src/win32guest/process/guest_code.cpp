@@ -138,7 +138,7 @@ GuestCode::Engine GuestCode::make_engine() {
   }
   x86p_jit_engine_set_intercept(engine.get(), intercept, this);
   x86p_jit_engine_set_boundary(engine.get(), boundary, this);
-  x86p_jit_engine_set_dispatch(engine.get(), dispatch, this);
+  x86p_jit_engine_set_dispatch(engine.get(), dispatch, nullptr);
   if (x86p_jit_engine_set_run_stop(engine.get(), run_stop, reason.data(), reason.size()) == 0) {
     refuse("JIT run stop");
   }
@@ -247,10 +247,7 @@ std::uint32_t GuestCode::run_stop(void *run_user) {
   return static_cast<GuestThread *>(run_user)->return_address();
 }
 
-// The engine sets the parameter order.
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
-X86pJitDispatchResult GuestCode::dispatch(X86pCpu *cpu, void *user, void *run_user) {
-  const std::lock_guard running(static_cast<GuestCode *>(user)->lock_);
+X86pJitDispatchResult GuestCode::dispatch(X86pCpu *cpu, void * /*user*/, void *run_user) {
   return static_cast<GuestThread *>(run_user)->service(*cpu);
 }
 

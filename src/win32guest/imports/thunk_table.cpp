@@ -14,6 +14,7 @@ constexpr std::uint8_t kInt3 = 0xcc;
 } // namespace
 
 ThunkTable::ThunkTable(memory::AddressSpace &space, const Catalog &catalog) : catalog_(catalog) {
+  thunks_.reserve(kCapacity);
   const std::uint32_t bytes = kCapacity * kStride;
   const auto base = space.commit_top_down(bytes);
   if (!base) {
@@ -34,7 +35,8 @@ std::uint32_t ThunkTable::bind(ImportName name) {
   if (thunks_.size() + kReserved >= kCapacity) {
     throw std::runtime_error("import thunk range is full binding " + key);
   }
-  thunks_.push_back({std::string(name.dll), std::string(name.symbol), catalog_.find(name), 0});
+  thunks_.push_back({std::string(name.dll), std::string(name.symbol), catalog_.find(name)});
+  bound_.store(static_cast<std::uint32_t>(thunks_.size()), std::memory_order_release);
   const std::uint32_t address = base_ + static_cast<std::uint32_t>(thunks_.size() - 1 + kReserved) * kStride;
   by_key_.emplace(std::move(key), address);
   return address;
@@ -45,7 +47,7 @@ Thunk *ThunkTable::at(std::uint32_t address) {
     return nullptr;
   }
   const std::uint32_t index = (address - base_) / kStride - kReserved;
-  return index < thunks_.size() ? &thunks_[index] : nullptr;
+  return index < bound_.load(std::memory_order_acquire) ? thunks_.data() + index : nullptr;
 }
 
 void ThunkTable::report() const {
