@@ -1,6 +1,7 @@
 #include "win32guest/services/kernel32_sync.hpp"
 
 #include "win32guest/abi/win32_errors.hpp"
+#include "win32guest/process/leaf.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 
@@ -135,11 +136,11 @@ void tls_set_value(abi::GuestCall &call, process::Process &process) {
 }
 
 constexpr std::array kServices{
-    imports::Service{{"kernel32.dll", "InterlockedIncrement"}, interlocked_increment, 1},
-    imports::Service{{"kernel32.dll", "InterlockedDecrement"}, interlocked_decrement, 1},
-    imports::Service{{"kernel32.dll", "InterlockedExchange"}, interlocked_exchange, 2},
-    imports::Service{{"kernel32.dll", "InterlockedExchangeAdd"}, interlocked_exchange_add, 2},
-    imports::Service{{"kernel32.dll", "InterlockedCompareExchange"}, interlocked_compare_exchange, 3},
+    process::unlocked_service<interlocked_increment, 1>({"kernel32.dll", "InterlockedIncrement"}),
+    process::unlocked_service<interlocked_decrement, 1>({"kernel32.dll", "InterlockedDecrement"}),
+    process::unlocked_service<interlocked_exchange, 2>({"kernel32.dll", "InterlockedExchange"}),
+    process::unlocked_service<interlocked_exchange_add, 2>({"kernel32.dll", "InterlockedExchangeAdd"}),
+    process::unlocked_service<interlocked_compare_exchange, 3>({"kernel32.dll", "InterlockedCompareExchange"}),
     imports::Service{{"kernel32.dll", "InitializeSListHead"}, initialize_slist_head, 1},
     imports::Service{{"kernel32.dll", "InterlockedPushEntrySList"}, interlocked_push_entry_slist, 2},
     imports::Service{{"kernel32.dll", "InterlockedPopEntrySList"}, interlocked_pop_entry_slist, 1},
@@ -147,8 +148,8 @@ constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "QueryDepthSList"}, query_depth_slist, 1},
     imports::Service{{"kernel32.dll", "TlsAlloc"}, tls_alloc, 0},
     imports::Service{{"kernel32.dll", "TlsFree"}, tls_free, 1},
-    imports::Service{{"kernel32.dll", "TlsGetValue"}, tls_get_value, 1},
-    imports::Service{{"kernel32.dll", "TlsSetValue"}, tls_set_value, 2},
+    process::unlocked_service<tls_get_value, 1>({"kernel32.dll", "TlsGetValue"}),
+    process::unlocked_service<tls_set_value, 2>({"kernel32.dll", "TlsSetValue"}),
 };
 
 } // namespace

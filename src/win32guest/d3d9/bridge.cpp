@@ -20,15 +20,8 @@ std::uint32_t Bridge::guest(process::Process &process, void *host, std::span<con
   return proxies_.proxy(process.memory(), host, vtables_.vtable(process.memory(), process.thunks(), slots));
 }
 
-void *Bridge::host(std::uint32_t object) const {
-  if (object == 0) {
-    return nullptr;
-  }
-  void *const found = proxies_.host(object);
-  if (found == nullptr) {
-    throw std::runtime_error(std::format("{:#010x} is no Direct3D 9 object", object));
-  }
-  return found;
+void Bridge::no_object(std::uint32_t object) {
+  throw std::runtime_error(std::format("{:#010x} is no Direct3D 9 object", object));
 }
 
 } // namespace win32guest::d3d9

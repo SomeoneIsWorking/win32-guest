@@ -33,11 +33,6 @@ std::uint32_t HostProxies::proxy(memory::AddressSpace &space, void *host, std::u
   return object;
 }
 
-void *HostProxies::host(std::uint32_t object) const {
-  void *const *const found = cell(object);
-  return found == nullptr ? nullptr : *found;
-}
-
 void HostProxies::forget(std::uint32_t object) {
   void **const found = cell(object);
   if (found == nullptr || *found == nullptr) {

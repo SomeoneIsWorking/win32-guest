@@ -143,6 +143,9 @@ GuestCode::Engine GuestCode::make_engine() {
   x86p_jit_engine_set_intercept(engine.get(), intercept, this);
   x86p_jit_engine_set_boundary(engine.get(), boundary, this);
   x86p_jit_engine_set_dispatch(engine.get(), dispatch, nullptr);
+  if (x86p_jit_engine_set_leaves(engine.get(), leaf, this, reason.data(), reason.size()) == 0) {
+    refuse("JIT leaves");
+  }
   if (x86p_jit_engine_set_run_stop(engine.get(), run_stop, reason.data(), reason.size()) == 0) {
     refuse("JIT run stop");
   }
@@ -249,6 +252,13 @@ int GuestCode::readable(std::uint32_t eip, std::uint32_t bytes, void *user) {
 
 int GuestCode::boundary(std::uint32_t eip, void *user) {
   return static_cast<const GuestCode *>(user)->stops_at(eip) ? 1 : 0;
+}
+
+// With the import log on every call goes through the dispatch, which writes it.
+X86pJitLeafFn GuestCode::leaf(std::uint32_t target, void *user) {
+  const GuestCode &code = *static_cast<const GuestCode *>(user);
+  const imports::Thunk *const thunk = code.thunks_.at(target);
+  return thunk == nullptr || thunk->service == nullptr || code.calls_channel_ ? nullptr : thunk->service->leaf;
 }
 
 std::uint32_t GuestCode::run_stop(void *run_user) {

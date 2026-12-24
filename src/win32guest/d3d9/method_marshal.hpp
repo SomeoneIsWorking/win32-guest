@@ -5,6 +5,7 @@
 
 #include "win32guest/abi/guest_call.hpp"
 #include "win32guest/d3d9/bridge.hpp"
+#include "win32guest/process/leaf.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 
@@ -262,7 +263,14 @@ template <auto Method, bool Creates = false> struct Forward;
 
 template <typename R, typename I, typename... A, R (I::*Method)(A...), bool Creates> struct Forward<Method, Creates> {
   static constexpr std::uint8_t kArguments = 1 + sizeof...(A);
-  static constexpr bool kUnlocked = (kLockFree<A> && ...);
+
+  static constexpr imports::Service service(imports::ImportName name) {
+    if constexpr ((kLockFree<A> && ...)) {
+      return process::unlocked_service<&handle, kArguments>(name);
+    } else {
+      return {name, &handle, kArguments};
+    }
+  }
 
   static void handle(abi::GuestCall &call, process::Process &process) {
     Context context{call, process, process.extension<Bridge>(), Creates};
@@ -340,9 +348,6 @@ template <Interface I> void release(abi::GuestCall &call, process::Process &proc
 
 // A slot of interface I: its catalog name, then the handler and its stdcall argument count.
 #define WIN32GUEST_D3D9_SLOT(I, M)                                                                                     \
-  ::win32guest::imports::Service {                                                                                     \
-    {"d3d9.dll", #I "::" #M}, &::win32guest::d3d9::Forward<&I::M, std::string_view(#M).starts_with("Create")>::handle, \
-        ::win32guest::d3d9::Forward<&I::M>::kArguments, ::win32guest::d3d9::Forward<&I::M>::kUnlocked                  \
-  }
+  ::win32guest::d3d9::Forward<&I::M, std::string_view(#M).starts_with("Create")>::service({"d3d9.dll", #I "::" #M})
 // A slot with no handler yet: its thunk reports the method when the guest reaches it.
 #define WIN32GUEST_D3D9_PENDING(I, M) ::win32guest::imports::Service{{"d3d9.dll", #I "::" #M}, nullptr, 0}

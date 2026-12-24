@@ -139,6 +139,12 @@ public:
   // The word at `address` for an atomic operation: guest code on the host CPU works on the same word at
   // the same time. Throws std::runtime_error when it is not committed.
   [[nodiscard]] std::atomic_ref<std::uint32_t> atomic32(std::uint32_t address) const;
+  // The same for a structure of words; null when it is not all committed, or not aligned.
+  [[nodiscard]] std::uint32_t *words(GuestRange range) const {
+    return committed(range.address, range.size) && range.address % sizeof(std::uint32_t) == 0
+               ? reinterpret_cast<std::uint32_t *>(host(range.address))
+               : nullptr;
+  }
   [[nodiscard]] bool zero(GuestRange range) const;
   // A NUL-terminated byte string of at most kStringLimit bytes; empty when unterminated or unmapped.
   [[nodiscard]] std::optional<std::string> read_string(std::uint32_t address) const;

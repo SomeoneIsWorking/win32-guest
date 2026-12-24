@@ -9,6 +9,9 @@
 
 namespace win32guest::abi {
 
+// TEB offset of the thread id.
+inline constexpr std::uint32_t kTebThreadId = 0x24;
+
 // One guest call into a host service, entered with ESP on the caller's return address. Argument
 // reads throw std::runtime_error when the guest stack or a pointed-to string is unmapped.
 class GuestCall {
@@ -33,7 +36,9 @@ public:
   [[nodiscard]] std::uint32_t thread_id() const;
 
   // The value the service returns in EAX; the thread returns to the caller after the service.
-  void ret(std::uint32_t eax);
+  void ret(std::uint32_t eax) {
+    cpu_.reg[kX86pEax] = eax;
+  }
   // A 64-bit value, in EDX:EAX.
   void ret64(std::uint64_t value);
   // The service set EIP and ESP itself, so the thread continues there instead of returning.

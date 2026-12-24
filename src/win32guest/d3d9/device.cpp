@@ -53,7 +53,7 @@ constexpr std::array kDevice9{
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, GetDepthStencilSurface),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, BeginScene),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, EndScene),
-    Service{{"d3d9.dll", "IDirect3DDevice9::Clear"}, &clear, 7, true},
+    process::unlocked_service<&clear, 7>({"d3d9.dll", "IDirect3DDevice9::Clear"}),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, SetTransform),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, GetTransform),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, MultiplyTransform),
@@ -93,8 +93,8 @@ constexpr std::array kDevice9{
     WIN32GUEST_D3D9_PENDING(IDirect3DDevice9, GetNPatchMode),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, DrawPrimitive),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, DrawIndexedPrimitive),
-    Service{{"d3d9.dll", "IDirect3DDevice9::DrawPrimitiveUP"}, &draw_primitive_up, 5, true},
-    Service{{"d3d9.dll", "IDirect3DDevice9::DrawIndexedPrimitiveUP"}, &draw_indexed_primitive_up, 9, true},
+    process::unlocked_service<&draw_primitive_up, 5>({"d3d9.dll", "IDirect3DDevice9::DrawPrimitiveUP"}),
+    process::unlocked_service<&draw_indexed_primitive_up, 9>({"d3d9.dll", "IDirect3DDevice9::DrawIndexedPrimitiveUP"}),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, ProcessVertices),
     Service{{"d3d9.dll", "IDirect3DDevice9::CreateVertexDeclaration"}, &create_vertex_declaration, 3},
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, SetVertexDeclaration),
@@ -104,12 +104,18 @@ constexpr std::array kDevice9{
     Service{{"d3d9.dll", "IDirect3DDevice9::CreateVertexShader"}, &create_vertex_shader, 3},
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, SetVertexShader),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, GetVertexShader),
-    Service{{"d3d9.dll", "IDirect3DDevice9::SetVertexShaderConstantF"}, &set_vertex_shader_constant_f, 4, true},
-    Service{{"d3d9.dll", "IDirect3DDevice9::GetVertexShaderConstantF"}, &get_vertex_shader_constant_f, 4, true},
-    Service{{"d3d9.dll", "IDirect3DDevice9::SetVertexShaderConstantI"}, &set_vertex_shader_constant_i, 4, true},
-    Service{{"d3d9.dll", "IDirect3DDevice9::GetVertexShaderConstantI"}, &get_vertex_shader_constant_i, 4, true},
-    Service{{"d3d9.dll", "IDirect3DDevice9::SetVertexShaderConstantB"}, &set_vertex_shader_constant_b, 4, true},
-    Service{{"d3d9.dll", "IDirect3DDevice9::GetVertexShaderConstantB"}, &get_vertex_shader_constant_b, 4, true},
+    process::unlocked_service<&set_vertex_shader_constant_f, 4>(
+        {"d3d9.dll", "IDirect3DDevice9::SetVertexShaderConstantF"}),
+    process::unlocked_service<&get_vertex_shader_constant_f, 4>(
+        {"d3d9.dll", "IDirect3DDevice9::GetVertexShaderConstantF"}),
+    process::unlocked_service<&set_vertex_shader_constant_i, 4>(
+        {"d3d9.dll", "IDirect3DDevice9::SetVertexShaderConstantI"}),
+    process::unlocked_service<&get_vertex_shader_constant_i, 4>(
+        {"d3d9.dll", "IDirect3DDevice9::GetVertexShaderConstantI"}),
+    process::unlocked_service<&set_vertex_shader_constant_b, 4>(
+        {"d3d9.dll", "IDirect3DDevice9::SetVertexShaderConstantB"}),
+    process::unlocked_service<&get_vertex_shader_constant_b, 4>(
+        {"d3d9.dll", "IDirect3DDevice9::GetVertexShaderConstantB"}),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, SetStreamSource),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, GetStreamSource),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, SetStreamSourceFreq),
@@ -119,12 +125,18 @@ constexpr std::array kDevice9{
     Service{{"d3d9.dll", "IDirect3DDevice9::CreatePixelShader"}, &create_pixel_shader, 3},
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, SetPixelShader),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, GetPixelShader),
-    Service{{"d3d9.dll", "IDirect3DDevice9::SetPixelShaderConstantF"}, &set_pixel_shader_constant_f, 4, true},
-    Service{{"d3d9.dll", "IDirect3DDevice9::GetPixelShaderConstantF"}, &get_pixel_shader_constant_f, 4, true},
-    Service{{"d3d9.dll", "IDirect3DDevice9::SetPixelShaderConstantI"}, &set_pixel_shader_constant_i, 4, true},
-    Service{{"d3d9.dll", "IDirect3DDevice9::GetPixelShaderConstantI"}, &get_pixel_shader_constant_i, 4, true},
-    Service{{"d3d9.dll", "IDirect3DDevice9::SetPixelShaderConstantB"}, &set_pixel_shader_constant_b, 4, true},
-    Service{{"d3d9.dll", "IDirect3DDevice9::GetPixelShaderConstantB"}, &get_pixel_shader_constant_b, 4, true},
+    process::unlocked_service<&set_pixel_shader_constant_f, 4>(
+        {"d3d9.dll", "IDirect3DDevice9::SetPixelShaderConstantF"}),
+    process::unlocked_service<&get_pixel_shader_constant_f, 4>(
+        {"d3d9.dll", "IDirect3DDevice9::GetPixelShaderConstantF"}),
+    process::unlocked_service<&set_pixel_shader_constant_i, 4>(
+        {"d3d9.dll", "IDirect3DDevice9::SetPixelShaderConstantI"}),
+    process::unlocked_service<&get_pixel_shader_constant_i, 4>(
+        {"d3d9.dll", "IDirect3DDevice9::GetPixelShaderConstantI"}),
+    process::unlocked_service<&set_pixel_shader_constant_b, 4>(
+        {"d3d9.dll", "IDirect3DDevice9::SetPixelShaderConstantB"}),
+    process::unlocked_service<&get_pixel_shader_constant_b, 4>(
+        {"d3d9.dll", "IDirect3DDevice9::GetPixelShaderConstantB"}),
     WIN32GUEST_D3D9_PENDING(IDirect3DDevice9, DrawRectPatch),
     WIN32GUEST_D3D9_PENDING(IDirect3DDevice9, DrawTriPatch),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, DeletePatch),

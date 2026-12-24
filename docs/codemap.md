@@ -25,14 +25,16 @@ environment. `net` links libcurl. `d3d9` is the optional `win32guest::d3d9` targ
 | `process/threads` | the guest threads: the main thread, CreateThread's host threads and thread pool workers (named `guest-<id>` for `perf --per-thread`) with thread attach and detach, suspension, the join at process exit | `process::Threads` |
 | `process/structured_exceptions` | x86 SEH over the FS:[0] chain: RaiseException dispatch with its state on the guest stack, handler returns, RtlUnwind | `process::StructuredExceptions` |
 | `process/guest_overrides` | host code owning a guest function from its entry address, with that function's own first bytes (`entry_code`), as a port names it in `ProcessOptions::overrides`; the dispatch beside the thunks (`GuestThread::run_override`) | `process::GuestOverride`, `process::GuestOverrides` |
+| `process/leaf` | an unlocked service called straight from the translated code that calls it (x86port's leaves), without the dispatch: `unlocked_service()` makes such a catalog entry; `LUCENT_DEBUG=imports.calls` turns leaves off so that every call is logged | `process::unlocked_service`, `imports::Leaf` |
 | `process/host_event_filter` | the port's first look at each host event on the main thread with the guest lock held: a hotkey it takes, or a host dialog whose own event loop pauses the guest | `process::HostEventFilter`, `ProcessOptions::host_event_filters` |
 | `process/host_extension` | the port's own service state, handed over in `ProcessOptions::extensions` and found by type | `process::HostExtension`, `Process::extension` |
 | `process/process` | one process: composition of every owner, the PEB, the command line, DllMain process and thread attach, the entry point, a thread's blocking wait, exit and the first thread failure | `process::Process` |
 | `process/environment`, `process/tls_indices` | the environment block; TLS slot allocation | `process::Environment`, `process::TlsIndices` |
 | `process/static_tls` | PE TLS directories of the start-up images: indices, each thread's TLS array (TEB+0x2C), callbacks | `process::StaticTls` |
+| `services/critical_section` | a guest CRITICAL_SECTION taken and left through its own LockCount, as Windows does since Vista; only a thread that waits, or has one to wake, needs a host object | `services::CriticalSection` |
 | `kernel/dispatcher` | the one lock waitable state changes under; waits on one or all of several objects | `kernel::Dispatcher` |
 | `kernel/sync_objects` | events, recursive mutexes, semaphores, SRW locks, thread objects with their suspend count; `LUCENT_DEBUG=sync` (in `services/kernel32_sync_objects`) logs each infinite wait, the objects it names, its return address and its wake | `kernel::Event`, `kernel::Mutex`, `kernel::Semaphore`, `kernel::SrwLock`, `kernel::Thread` |
-| `kernel/address_objects` | host objects for guest structures named by address (CRITICAL_SECTION, SRWLOCK) | `kernel::AddressObjects` |
+| `kernel/address_objects` | host objects for guest structures named by address: an SRWLOCK's lock, and the event the threads waiting for a CRITICAL_SECTION wait on | `kernel::AddressObjects` |
 | `security/trust_roots` | the host's CA bundle as DER certificates | `security::host_trust_roots` |
 | `kernel/processors` | the processor count and affinity mask the guest sees | `kernel::guest_processors` |
 | `kernel/processor_clocks` | each host processor's maximum, current and limit clock (Linux cpufreq, else /proc/cpuinfo) | `kernel::processor_clocks` |

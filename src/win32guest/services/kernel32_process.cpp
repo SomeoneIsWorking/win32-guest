@@ -2,6 +2,7 @@
 
 #include "win32guest/abi/win32_errors.hpp"
 #include "win32guest/files/known_folders.hpp"
+#include "win32guest/process/leaf.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 
@@ -262,15 +263,15 @@ void get_proc_address(abi::GuestCall &call, process::Process &process) {
 
 constexpr std::array kServices{
     imports::Service{{"kernel32.dll", "GetCurrentProcessId"}, get_current_process_id, 0},
-    imports::Service{{"kernel32.dll", "GetCurrentThreadId"}, get_current_thread_id, 0},
+    process::unlocked_service<get_current_thread_id, 0>({"kernel32.dll", "GetCurrentThreadId"}),
     imports::Service{{"kernel32.dll", "GetCurrentProcess"}, get_current_process, 0},
     imports::Service{{"kernel32.dll", "GetCurrentThread"}, get_current_thread, 0},
     imports::Service{{"kernel32.dll", "GetCommandLineA"}, get_command_line_a, 0},
     imports::Service{{"kernel32.dll", "GetCommandLineW"}, get_command_line_w, 0},
     imports::Service{{"kernel32.dll", "ExitProcess"}, exit_process, 1},
     imports::Service{{"kernel32.dll", "TerminateProcess"}, terminate_process, 2},
-    imports::Service{{"kernel32.dll", "GetLastError"}, get_last_error, 0},
-    imports::Service{{"kernel32.dll", "SetLastError"}, set_last_error, 1},
+    process::unlocked_service<get_last_error, 0>({"kernel32.dll", "GetLastError"}),
+    process::unlocked_service<set_last_error, 1>({"kernel32.dll", "SetLastError"}),
     imports::Service{{"kernel32.dll", "EncodePointer"}, encode_pointer, 1},
     imports::Service{{"kernel32.dll", "DecodePointer"}, encode_pointer, 1},
     imports::Service{{"kernel32.dll", "IsDebuggerPresent"}, is_debugger_present, 0},

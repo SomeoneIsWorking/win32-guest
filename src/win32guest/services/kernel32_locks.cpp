@@ -1,23 +1,18 @@
 #include "win32guest/services/kernel32_locks.hpp"
 
+#include "win32guest/process/leaf.hpp"
 #include "win32guest/process/process.hpp"
+#include "win32guest/services/critical_section.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 
 #include <array>
 #include <format>
+#include <memory>
+#include <optional>
 #include <stdexcept>
-#include <vector>
 
 namespace win32guest::services {
 namespace {
-
-// CRITICAL_SECTION fields; the host Mutex at the section's address owns the state, and these are
-// kept as Windows shows them for guest code that reads them.
-constexpr std::uint32_t kLockCount = 0x04;
-constexpr std::uint32_t kRecursionCount = 0x08;
-constexpr std::uint32_t kOwningThread = 0x0c;
-constexpr std::uint32_t kSpinCount = 0x14;
-constexpr std::uint32_t kCriticalSectionBytes = 0x18;
 
 // Takes `object` for the calling thread, waiting with the guest lock released only when another
 // thread holds it.
@@ -36,26 +31,16 @@ void acquire(abi::GuestCall &call, process::Process &process, kernel::Waitable &
   }
 }
 
-bool try_acquire(abi::GuestCall &call, process::Process &process, kernel::Waitable &object) {
-  const std::uint32_t self = call.thread_id();
-  return process.dispatcher().change(object, [&](const kernel::Held &held) {
-    if (!object.signaled(held, self)) {
-      return false;
-    }
-    object.acquire(held, self);
-    return true;
-  });
+CriticalSection section_at(const abi::GuestCall &call) {
+  if (const auto section = CriticalSection::at(call.memory(), call.arg(0))) {
+    return *section;
+  }
+  throw std::runtime_error(std::format("the CRITICAL_SECTION at {:#010x} is unmapped or misaligned", call.arg(0)));
 }
 
 void init_critical_section(abi::GuestCall &call, process::Process &process, std::uint32_t spin_count) {
-  const std::uint32_t section = call.arg(0);
-  const std::vector<std::uint8_t> zeros(kCriticalSectionBytes, 0);
-  if (!call.memory().write(section, zeros)) {
-    throw std::runtime_error("CRITICAL_SECTION is unmapped");
-  }
-  store32(call.memory(), section + kLockCount, 0xffffffff);
-  store32(call.memory(), section + kSpinCount, spin_count);
-  process.critical_sections().reset(section);
+  section_at(call).initialize(spin_count);
+  process.critical_sections().reset(call.arg(0));
 }
 
 void initialize_critical_section(abi::GuestCall &call, process::Process &process) {
@@ -73,47 +58,63 @@ void initialize_critical_section_ex(abi::GuestCall &call, process::Process &proc
   call.ret(1);
 }
 
-void show_entered(abi::GuestCall &call, std::uint32_t section) {
-  const std::uint32_t self = call.thread_id();
-  const bool again = load32(call.memory(), section + kOwningThread) == self;
-  const std::uint32_t recursion = again ? load32(call.memory(), section + kRecursionCount) + 1 : 1;
-  store32(call.memory(), section + kOwningThread, self);
-  store32(call.memory(), section + kRecursionCount, recursion);
-  store32(call.memory(), section + kLockCount, recursion - 1);
+// What the threads waiting for the section of this call wait on: an event one of them resets.
+std::shared_ptr<kernel::Event> came_free(const abi::GuestCall &call, process::Process &process) {
+  return process.critical_sections().at(call.arg(0), false, false);
 }
 
 void enter_critical_section(abi::GuestCall &call, process::Process &process) {
-  const std::uint32_t section = call.arg(0);
-  acquire(call, process, *process.critical_sections().at(section));
-  show_entered(call, section);
+  const CriticalSection section = section_at(call);
+  const std::uint32_t self = call.thread_id();
   call.ret(0);
+  if (section.try_enter(self)) {
+    return;
+  }
+  const std::shared_ptr<kernel::Event> event = came_free(call, process);
+  const std::array<kernel::Waitable *, 1> objects{event.get()};
+  section.add_waiter();
+  while (!section.enter_waiting(self)) {
+    if (!process.wait({.objects = objects, .all = false, .timeout = std::nullopt, .thread = self})) {
+      section.remove_waiter(); // the process is ending
+      return;
+    }
+  }
 }
 
-void try_enter_critical_section(abi::GuestCall &call, process::Process &process) {
-  const std::uint32_t section = call.arg(0);
-  const bool entered = try_acquire(call, process, *process.critical_sections().at(section));
-  if (entered) {
-    show_entered(call, section);
-  }
-  call.ret(entered ? 1 : 0);
+void try_enter_critical_section(abi::GuestCall &call, process::Process & /*process*/) {
+  call.ret(section_at(call).try_enter(call.thread_id()) ? 1 : 0);
 }
 
 void leave_critical_section(abi::GuestCall &call, process::Process &process) {
-  const std::uint32_t section = call.arg(0);
-  const auto mutex = process.critical_sections().at(section);
-  const std::uint32_t self = call.thread_id();
-  if (!process.dispatcher().change(*mutex, [&](const kernel::Held &held) {
-        return mutex->release(held, self);
-      })) {
-    throw std::runtime_error(std::format("LeaveCriticalSection({:#010x}) by a thread that does not own it", section));
+  const CriticalSection section = section_at(call);
+  if (!section.owned_by(call.thread_id())) {
+    throw std::runtime_error(
+        std::format("LeaveCriticalSection({:#010x}) by a thread that does not own it", call.arg(0)));
   }
-  const std::uint32_t recursion = load32(call.memory(), section + kRecursionCount) - 1;
-  store32(call.memory(), section + kRecursionCount, recursion);
-  store32(call.memory(), section + kLockCount, recursion - 1);
-  if (recursion == 0) {
-    store32(call.memory(), section + kOwningThread, 0);
+  if (section.leave()) {
+    const std::shared_ptr<kernel::Event> event = came_free(call, process);
+    process.dispatcher().change(*event, [&](const kernel::Held &held) {
+      event->set(held);
+    });
   }
   call.ret(0);
+}
+
+// EnterCriticalSection and LeaveCriticalSection with no thread to wait for or to wake.
+template <bool Enter> int critical_section_leaf(X86pCpu *cpu) {
+  const memory::AddressSpace &memory = process::GuestThread::running(*cpu).process().memory();
+  const std::optional<std::uint32_t> address = memory.read32(cpu->reg[kX86pEsp] + 4);
+  const std::optional<std::uint32_t> self = memory.read32(cpu->fs_base + abi::kTebThreadId);
+  const auto section = address ? CriticalSection::at(memory, *address) : std::nullopt;
+  if (!section || !self) {
+    return 0;
+  }
+  if (!(Enter ? section->try_enter(*self) : section->owned_by(*self) && section->leave_quietly())) {
+    return 0;
+  }
+  cpu->reg[kX86pEax] = 0;
+  cpu->reg[kX86pEsp] += 8;
+  return 1;
 }
 
 // The INIT_ONCE word: its low two bits are the state, the rest the context a completed
@@ -158,10 +159,7 @@ void delete_critical_section(abi::GuestCall &call, process::Process &process) {
 }
 
 void set_critical_section_spin_count(abi::GuestCall &call, process::Process & /*process*/) {
-  const std::uint32_t section = call.arg(0);
-  const std::uint32_t old = load32(call.memory(), section + kSpinCount);
-  store32(call.memory(), section + kSpinCount, call.arg(1));
-  call.ret(old);
+  call.ret(section_at(call).exchange_spin_count(call.arg(1)));
 }
 
 // An SRWLOCK is all zero when free (SRWLOCK_INIT), so its host lock is made on first use.
@@ -208,10 +206,12 @@ constexpr std::array kServices{
     imports::Service{
         {"kernel32.dll", "InitializeCriticalSectionAndSpinCount"}, initialize_critical_section_and_spin_count, 2},
     imports::Service{{"kernel32.dll", "InitializeCriticalSectionEx"}, initialize_critical_section_ex, 3},
-    imports::Service{{"kernel32.dll", "EnterCriticalSection"}, enter_critical_section, 1},
+    imports::Service{
+        {"kernel32.dll", "EnterCriticalSection"}, enter_critical_section, 1, false, critical_section_leaf<true>},
     imports::Service{{"kernel32.dll", "InitOnceExecuteOnce"}, init_once_execute_once, 4},
-    imports::Service{{"kernel32.dll", "TryEnterCriticalSection"}, try_enter_critical_section, 1},
-    imports::Service{{"kernel32.dll", "LeaveCriticalSection"}, leave_critical_section, 1},
+    process::unlocked_service<try_enter_critical_section, 1>({"kernel32.dll", "TryEnterCriticalSection"}),
+    imports::Service{
+        {"kernel32.dll", "LeaveCriticalSection"}, leave_critical_section, 1, false, critical_section_leaf<false>},
     imports::Service{{"kernel32.dll", "DeleteCriticalSection"}, delete_critical_section, 1},
     imports::Service{{"kernel32.dll", "SetCriticalSectionSpinCount"}, set_critical_section_spin_count, 2},
     imports::Service{{"kernel32.dll", "InitializeSRWLock"}, initialize_srw_lock, 1},

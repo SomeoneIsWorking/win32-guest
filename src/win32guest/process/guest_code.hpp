@@ -4,9 +4,12 @@
 #include "win32guest/memory/address_space.hpp"
 #include "win32guest/process/guest_engine.hpp"
 #include "win32guest/process/guest_overrides.hpp"
+#include "win32guest/process/guest_thread.hpp"
 
 #include "cpu.h"
 #include "jit_engine.h"
+
+#include <lucent/log.h>
 
 #include <atomic>
 #include <cstddef>
@@ -20,7 +23,6 @@
 namespace win32guest::process {
 
 class GuestLock;
-class GuestThread;
 
 // Translated execution. Guest threads run in parallel, so each host thread has a JIT engine of its own
 // while it runs guest code; one a finished thread leaves goes to the next, with its translations. The
@@ -83,6 +85,7 @@ private:
   static int boundary(std::uint32_t eip, void *user);
   static int readable(std::uint32_t eip, std::uint32_t bytes, void *user);
   static std::uint32_t run_stop(void *run_user);
+  static X86pJitLeafFn leaf(std::uint32_t target, void *user);
   static X86pJitDispatchResult dispatch(X86pCpu *cpu, void *user, void *run_user);
   [[nodiscard]] bool stops_at(std::uint32_t eip) const {
     return thunks_.contains(eip) || overrides_.contains(eip);
@@ -93,6 +96,7 @@ private:
   const GuestOverrides &overrides_;
   GuestLock &lock_;
   Diagnostics diagnostics_;
+  lucent::Channel calls_channel_{GuestThread::kCallsChannel};
   std::shared_ptr<Pool> pool_ = std::make_shared<Pool>();
   std::atomic<std::uint64_t> interrupts_ = 0;
   struct FileCloser {

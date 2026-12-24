@@ -25,7 +25,6 @@ constexpr std::uint32_t kTebStackBase = 0x04;
 constexpr std::uint32_t kTebStackLimit = 0x08;
 constexpr std::uint32_t kTebSelf = 0x18;
 constexpr std::uint32_t kTebProcessId = 0x20;
-constexpr std::uint32_t kTebThreadId = 0x24;
 constexpr std::uint32_t kTebPeb = 0x30;
 constexpr std::uint32_t kEndOfExceptionChain = 0xffffffff;
 // The SSE state Windows starts an x86 thread with: every exception masked (x87: GuestThread::kX87Control).
@@ -66,7 +65,7 @@ GuestThread::GuestThread(Process &process, Shape shape) : process_(process), thu
       {kTebStackLimit, *stack},
       {kTebSelf, teb_},
       {kTebProcessId, Process::kProcessId},
-      {kTebThreadId, thread_id},
+      {abi::kTebThreadId, thread_id},
       {kTebPeb, process.peb()},
       {StaticTls::kTebPointer, process.static_tls().make_thread_array(process.heaps())},
   }};

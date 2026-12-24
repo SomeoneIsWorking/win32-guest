@@ -17,7 +17,10 @@ public:
   // The proxy of `host`, made with `vtable` the first time.
   std::uint32_t proxy(memory::AddressSpace &space, void *host, std::uint32_t vtable);
   // The host object behind a guest object; null when the address is no live proxy.
-  [[nodiscard]] void *host(std::uint32_t object) const;
+  [[nodiscard]] void *host(std::uint32_t object) const {
+    void *const *const found = cell(object);
+    return found == nullptr ? nullptr : *found;
+  }
   // The host object is gone; its proxy cell is reused.
   void forget(std::uint32_t object);
   // `host` is a new object: a proxy at its address stood for one that is gone.

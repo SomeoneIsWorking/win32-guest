@@ -9,10 +9,12 @@
 
 #include <lucent/log.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 namespace win32guest::process {
@@ -32,6 +34,9 @@ public:
   static constexpr std::uint32_t kDefaultStackBytes = 1U << 20U;
   // The x87 control word Windows starts an x86 thread with: 53-bit precision, every exception masked.
   static constexpr std::uint16_t kX87Control = 0x027f;
+
+  // The log channel naming each import call.
+  static constexpr const char *kCallsChannel = "imports.calls";
 
   struct Shape {
     std::uint32_t id;
@@ -79,6 +84,14 @@ public:
   // exits. The caller holds the guest lock.
   bool offer_turn();
 
+  // The thread whose call() runs with `cpu`.
+  [[nodiscard]] static GuestThread &running(X86pCpu &cpu) {
+    return *reinterpret_cast<Registers &>(cpu).thread;
+  }
+  [[nodiscard]] Process &process() const {
+    return process_;
+  }
+
   [[nodiscard]] std::uint32_t teb() const {
     return teb_;
   }
@@ -110,10 +123,18 @@ private:
   // call() and call_member(): ECX holds `self` when there is one.
   std::uint32_t run_call(std::uint32_t address, std::optional<std::uint32_t> self, std::span<const std::uint32_t> args);
 
-  X86pCpu cpu_{};
+  // A leaf is given only the CPU, and finds the thread behind it.
+  struct Registers {
+    X86pCpu cpu;
+    GuestThread *thread;
+  };
+  static_assert(std::is_standard_layout_v<Registers> && offsetof(Registers, cpu) == 0);
+
+  Registers registers_{.cpu = {}, .thread = this};
+  X86pCpu &cpu_ = registers_.cpu;
   Process &process_;
   imports::ThunkTable &thunks_;
-  lucent::Channel calls_channel_{"imports.calls"};
+  lucent::Channel calls_channel_{kCallsChannel};
   std::string stop_reason_; // set by a dispatch that ends the run for an error
   std::uint32_t stack_base_ = 0;
   std::uint32_t stack_top_ = 0;

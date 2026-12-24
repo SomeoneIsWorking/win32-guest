@@ -78,6 +78,7 @@ add_library(win32guest STATIC
   src/win32guest/registry/registry.cpp
   src/win32guest/services/advapi32_random.cpp
   src/win32guest/services/advapi32_tracing.cpp
+  src/win32guest/services/critical_section.cpp
   src/win32guest/services/crypt32_stores.cpp
   src/win32guest/security/trust_roots.cpp
   src/win32guest/services/advapi32_registry.cpp

@@ -246,14 +246,15 @@ public:
     std::uint32_t thread = 0;
   };
   std::optional<std::size_t> wait(const Wait &wait);
-  // The host objects behind guest CRITICAL_SECTION and SRWLOCK structures.
-  [[nodiscard]] kernel::AddressObjects<kernel::Mutex> &critical_sections() {
+  // What the threads waiting for a guest CRITICAL_SECTION wait on, set when it comes free.
+  [[nodiscard]] kernel::AddressObjects<kernel::Event> &critical_sections() {
     return critical_sections_;
   }
   // Each INIT_ONCE's gate, held while its callback runs.
   [[nodiscard]] kernel::AddressObjects<kernel::Mutex> &init_onces() {
     return init_onces_;
   }
+  // The host objects behind guest SRWLOCK structures.
   [[nodiscard]] kernel::AddressObjects<kernel::SrwLock> &srw_locks() {
     return srw_locks_;
   }
@@ -302,13 +303,16 @@ public:
   }
   // The port's extension of type T, one of those the options gave; throws std::logic_error when the port gave none.
   template <class T> [[nodiscard]] T &extension() {
-    for (const auto &candidate : extensions_) {
-      if constexpr (std::is_final_v<T>) { // no cast: services ask on every call
+    if constexpr (std::is_final_v<T>) { // services ask on every call, and type_info's own comparison is of names
+      for (const auto &candidate : extensions_) {
         HostExtension &extension = *candidate;
-        if (typeid(extension) == typeid(T)) {
+        if (&typeid(extension) == &typeid(T)) {
           return static_cast<T &>(extension);
         }
-      } else if (auto *found = dynamic_cast<T *>(candidate.get())) {
+      }
+    }
+    for (const auto &candidate : extensions_) {
+      if (auto *found = dynamic_cast<T *>(candidate.get())) {
         return *found;
       }
     }
@@ -349,7 +353,7 @@ private:
   memory::GuestHeaps heaps_;
   TlsIndices tls_;
   kernel::Dispatcher dispatcher_;
-  kernel::AddressObjects<kernel::Mutex> critical_sections_;
+  kernel::AddressObjects<kernel::Event> critical_sections_;
   kernel::AddressObjects<kernel::SrwLock> srw_locks_;
   kernel::AddressObjects<kernel::Mutex> init_onces_;
   kernel::HandleTable handles_;

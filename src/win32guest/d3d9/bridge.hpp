@@ -29,7 +29,16 @@ public:
   }
   // The host object behind a guest interface pointer; null for 0. Throws std::runtime_error when the
   // pointer is no live proxy.
-  [[nodiscard]] void *host(std::uint32_t object) const;
+  [[nodiscard]] void *host(std::uint32_t object) const {
+    if (object == 0) {
+      return nullptr;
+    }
+    void *const found = proxies_.host(object);
+    if (found == nullptr) {
+      no_object(object);
+    }
+    return found;
+  }
   // The guest released the host object's last reference.
   void released(std::uint32_t object) {
     proxies_.forget(object);
@@ -44,6 +53,8 @@ public:
   }
 
 private:
+  [[noreturn]] static void no_object(std::uint32_t object);
+
   com::GuestVtables vtables_;
   com::HostProxies proxies_;
   LockedMemory locks_;

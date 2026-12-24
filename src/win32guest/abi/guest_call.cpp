@@ -6,8 +6,6 @@
 namespace win32guest::abi {
 namespace {
 
-// Longer than any path or symbol a Win32 API accepts in one narrow string.
-constexpr std::uint32_t kTebThreadId = 0x24;
 constexpr std::uint32_t kTebLastError = 0x34;
 
 } // namespace
@@ -58,10 +56,6 @@ std::uint32_t GuestCall::last_error() const {
     return *value;
   }
   throw std::runtime_error("the calling thread's TEB is unmapped");
-}
-
-void GuestCall::ret(std::uint32_t eax) {
-  cpu_.reg[kX86pEax] = eax;
 }
 
 void GuestCall::ret64(std::uint64_t value) {

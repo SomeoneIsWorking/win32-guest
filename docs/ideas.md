@@ -2,15 +2,6 @@
 
 Maybes raised while working; none is planned.
 
-- 2026-12-10: uncontended critical sections in guest code. Windows enters and leaves an
-  uncontended CRITICAL_SECTION in user mode through LockCount, and only a contended one reaches
-  the kernel. Here every EnterCriticalSection and LeaveCriticalSection is a host service: an
-  import exit, a lookup of the section's host Mutex, a Dispatcher change and five guest-memory
-  accesses. On Borderlands 2's boot, the services themselves are 1.7% of samples, alongside 2.6%
-  for import dispatch and 3.4% for host guest-memory access, which they share with every other
-  service. Guest-side Enter/Leave code on the Windows LockCount protocol, waiting on a host event
-  only under contention, would remove most of that. It would replace the host Mutex as the
-  section's owner.
 - 2026-12-16: the guest lock's hand-off is not where a one-thread process loses time; the work of
   the other threads is. Measured with `LUCENT_DEBUG=sched` on Borderlands 2's intro movie (bl2
   issue 0011, three clean runs at load 7 to 16): the render thread that decodes the movie holds the

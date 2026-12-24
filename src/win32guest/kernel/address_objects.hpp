@@ -10,10 +10,11 @@ namespace win32guest::kernel {
 // an SRWLOCK; one is made the first time an address is used.
 template <class T> class AddressObjects {
 public:
-  [[nodiscard]] std::shared_ptr<T> at(std::uint32_t address) {
+  // `arguments` make the object.
+  template <class... Arguments> [[nodiscard]] std::shared_ptr<T> at(std::uint32_t address, Arguments... arguments) {
     std::shared_ptr<T> &slot = objects_[address];
     if (slot == nullptr) {
-      slot = std::make_shared<T>();
+      slot = std::make_shared<T>(arguments...);
     }
     return slot;
   }

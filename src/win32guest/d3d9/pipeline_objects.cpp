@@ -50,7 +50,7 @@ constexpr std::array kQuery9{
     WIN32GUEST_D3D9_SLOT(IDirect3DQuery9, GetType),
     WIN32GUEST_D3D9_SLOT(IDirect3DQuery9, GetDataSize),
     WIN32GUEST_D3D9_SLOT(IDirect3DQuery9, Issue),
-    Service{{"d3d9.dll", "IDirect3DQuery9::GetData"}, &query_get_data, 4, true},
+    process::unlocked_service<&query_get_data, 4>({"d3d9.dll", "IDirect3DQuery9::GetData"}),
 };
 
 } // namespace
