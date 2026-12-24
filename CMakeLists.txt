@@ -237,6 +237,7 @@ if(WIN32GUEST_D3D9)
     src/win32guest/d3d9/bridge.cpp
     src/win32guest/d3d9/device.cpp
     src/win32guest/d3d9/device_data.cpp
+    src/win32guest/d3d9/device_states.cpp
     src/win32guest/d3d9/direct3d9.cpp
     src/win32guest/d3d9/frame_capture.cpp
     src/win32guest/d3d9/locked_memory.cpp

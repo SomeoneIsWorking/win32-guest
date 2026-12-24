@@ -2,6 +2,7 @@
 
 #include "win32guest/com/guest_vtables.hpp"
 #include "win32guest/com/host_proxies.hpp"
+#include "win32guest/d3d9/device_states.hpp"
 #include "win32guest/d3d9/frame_capture.hpp"
 #include "win32guest/d3d9/locked_memory.hpp"
 #include "win32guest/imports/catalog.hpp"
@@ -47,6 +48,10 @@ public:
   LockedMemory &locks() {
     return locks_;
   }
+  // The states the guest's device is known to have, which spare a host-owned guest function the calls that repeat one.
+  DeviceStates &states() {
+    return states_;
+  }
   // What the guest presents, for host tools.
   FrameCapture &frames() {
     return frames_;
@@ -58,6 +63,7 @@ private:
   com::GuestVtables vtables_;
   com::HostProxies proxies_;
   LockedMemory locks_;
+  DeviceStates states_;
   FrameCapture frames_;
 };
 

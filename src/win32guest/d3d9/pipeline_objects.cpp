@@ -39,7 +39,7 @@ constexpr std::array kStateBlock9{
     Service{{"d3d9.dll", "IDirect3DStateBlock9::Release"}, &release<IDirect3DStateBlock9>, 1},
     WIN32GUEST_D3D9_SLOT(IDirect3DStateBlock9, GetDevice),
     WIN32GUEST_D3D9_SLOT(IDirect3DStateBlock9, Capture),
-    WIN32GUEST_D3D9_SLOT(IDirect3DStateBlock9, Apply),
+    process::unlocked_service<&apply_state_block, 1>({"d3d9.dll", "IDirect3DStateBlock9::Apply"}),
 };
 
 constexpr std::array kQuery9{

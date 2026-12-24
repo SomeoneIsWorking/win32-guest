@@ -1,4 +1,5 @@
 #include "win32guest/d3d9/adapter_modes.hpp"
+#include "win32guest/d3d9/device_data.hpp"
 #include "win32guest/d3d9/method_marshal.hpp"
 
 #include <lucent/log.h>
@@ -65,7 +66,7 @@ constexpr std::array kDirect3D9{
     WIN32GUEST_D3D9_SLOT(IDirect3D9, CheckDeviceFormatConversion),
     WIN32GUEST_D3D9_SLOT(IDirect3D9, GetDeviceCaps),
     WIN32GUEST_D3D9_PENDING(IDirect3D9, GetAdapterMonitor),
-    WIN32GUEST_D3D9_SLOT(IDirect3D9, CreateDevice),
+    Service{{"d3d9.dll", "IDirect3D9::CreateDevice"}, &create_device, 7},
 };
 
 } // namespace
