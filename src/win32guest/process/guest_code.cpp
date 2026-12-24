@@ -255,6 +255,15 @@ void GuestCode::take_over(std::uint32_t address) {
   }
 }
 
+bool GuestCode::takes_native_functions() const {
+#if defined(WIN32GUEST_SLICES)
+  if (slices_) {
+    return false;
+  }
+#endif
+  return !calls_channel_;
+}
+
 int GuestCode::intercept(const X86pCpu *cpu, void *user, void * /*run_user*/) {
   return static_cast<const GuestCode *>(user)->stops_at(cpu->eip) ? 1 : 0;
 }
@@ -275,6 +284,9 @@ X86pJitLeafFn GuestCode::leaf(std::uint32_t target, void *user) {
     return nullptr;
   }
 #endif
+  if (const NativeFunction::Leaf native = code.overrides_.native(target)) {
+    return native;
+  }
   const imports::Thunk *const thunk = code.thunks_.at(target);
   return thunk == nullptr || thunk->service == nullptr || code.calls_channel_ ? nullptr : thunk->service->leaf;
 }

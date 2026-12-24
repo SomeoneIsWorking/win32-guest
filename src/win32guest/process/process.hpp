@@ -101,6 +101,7 @@ struct ProcessOptions {
   std::vector<std::unique_ptr<HostExtension>> extensions;
   // Host code owning guest functions of modules the port has verified (GuestOverride).
   std::vector<GuestOverride> overrides;
+  std::optional<NativeCode> native_code;
   // The port's filters of host events, each offered every event in order until one takes it.
   std::vector<std::unique_ptr<HostEventFilter>> host_event_filters;
 };
@@ -334,6 +335,9 @@ private:
   std::uint32_t store(std::string_view bytes);
   // Checks `entry`'s address lies in the mapped module it names, then installs it.
   void add_override(GuestOverride entry);
+  void add_native_code(const NativeCode &native);
+  // The first bytes at an address that must lie in the mapped `module`; `name` is for the exception.
+  [[nodiscard]] EntryCode entry_code(std::string_view module, std::uint32_t address, std::string_view name) const;
   std::uint32_t store(std::u16string_view units);
   std::uint32_t store_bytes(std::span<const std::uint8_t> data);
   // Runs the TLS callbacks and DllMain for process attach of every mapped guest DLL not yet

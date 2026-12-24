@@ -33,4 +33,12 @@ constexpr imports::Service unlocked_service(imports::ImportName name) {
   return {name, Handle, Arguments, true, &handler_leaf<Handle, Arguments>};
 }
 
+// The host function whose address is in EIP, for a native function (NativeFunction) that calls one: its arguments and a
+// return address are on the stack, as X86pJitLeafFn has them. Declined where it has no leaf.
+inline int call_host_leaf(X86pCpu *cpu) {
+  const imports::Thunk *const thunk = GuestThread::running(*cpu).process().thunks().at(cpu->eip);
+  return thunk == nullptr || thunk->service == nullptr || thunk->service->leaf == nullptr ? 0
+                                                                                          : thunk->service->leaf(cpu);
+}
+
 } // namespace win32guest::process

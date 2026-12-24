@@ -55,6 +55,7 @@ public:
   X86pJitRunStatus run(X86pCpu &cpu, GuestThread &thread, std::string &reason) override;
   // Drops any translation holding `address`, so a lookup there asks the intercept again.
   void take_over(std::uint32_t address) override;
+  [[nodiscard]] bool takes_native_functions() const override;
   void interrupt() override {
     ++interrupts_;
   }

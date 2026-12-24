@@ -40,6 +40,10 @@ public:
   // Host code takes over the mapped guest function at `address`, before any guest code runs. Throws
   // std::invalid_argument when this engine cannot stop there.
   virtual void take_over(std::uint32_t address) = 0;
+  // Whether a CALL to a native function's address runs it (NativeCode).
+  [[nodiscard]] virtual bool takes_native_functions() const {
+    return false;
+  }
   // Every thread now in guest code soon offers its turn, so one that must end or wait does. The caller
   // holds the guest lock.
   virtual void interrupt() = 0;

@@ -8,11 +8,21 @@
 
 namespace win32guest::process {
 
-void GuestOverrides::add(GuestOverride entry, const EntryCode &code) {
-  const std::uint32_t address = entry.address;
-  if (!by_address_.try_emplace(address, Entry{std::move(entry), code}).second) {
+void GuestOverrides::require_free(std::uint32_t address) const {
+  if (by_address_.contains(address) || natives_.contains(address)) {
     throw std::invalid_argument(std::format("a second override at {:#010x}", address));
   }
+}
+
+void GuestOverrides::add(GuestOverride entry, const EntryCode &code) {
+  const std::uint32_t address = entry.address;
+  require_free(address);
+  by_address_.emplace(address, Entry{std::move(entry), code});
+}
+
+void GuestOverrides::add(const NativeFunction &function) {
+  require_free(function.address);
+  natives_.emplace(function.address, function.leaf);
 }
 
 const GuestOverride *GuestOverrides::enter(std::uint32_t address) {

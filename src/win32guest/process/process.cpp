@@ -94,6 +94,9 @@ Process::Process(const image::ImageFile &executable, const imports::Catalog &cat
   for (GuestOverride &entry : options.overrides) {
     add_override(std::move(entry));
   }
+  if (options.native_code && code_->takes_native_functions()) {
+    add_native_code(*options.native_code);
+  }
 }
 
 bool Process::filter_host_event(const SDL_Event &event) {
@@ -103,24 +106,40 @@ bool Process::filter_host_event(const SDL_Event &event) {
 }
 
 void Process::add_override(GuestOverride entry) {
+  const EntryCode code = entry_code(entry.module, entry.address, entry.name);
+  const std::uint32_t address = entry.address;
+  overrides_.add(std::move(entry), code);
+  code_->take_over(address);
+}
+
+void Process::add_native_code(const NativeCode &native) {
+  for (const NativeFunction &function : native.functions) {
+    static_cast<void>(entry_code(native.module, function.address, function.name));
+    overrides_.add(function);
+  }
+  for (const CodePatch &patch : native.patches) {
+    static_cast<void>(entry_code(native.module, patch.address, "patch"));
+    if (!space_.write(patch.address, patch.bytes)) {
+      throw std::invalid_argument(std::format("a patch at {:#010x} is not mapped", patch.address));
+    }
+  }
+}
+
+EntryCode Process::entry_code(std::string_view module_name, std::uint32_t address, std::string_view name) const {
   for (const auto &module : loader_.modules()) {
-    if (!lucent::text::ascii_iequals(module->name(), entry.module)) {
+    if (!lucent::text::ascii_iequals(module->name(), module_name)) {
       continue;
     }
-    if (entry.address < module->base() || entry.address - module->base() >= module->size()) {
-      throw std::invalid_argument(
-          std::format("override {} at {:#010x} lies outside {}", entry.name, entry.address, entry.module));
+    if (address < module->base() || address - module->base() >= module->size()) {
+      throw std::invalid_argument(std::format("override {} at {:#010x} lies outside {}", name, address, module_name));
     }
     EntryCode code{};
-    if (!space_.read(entry.address, code)) {
-      throw std::invalid_argument(std::format("override {} at {:#010x} is not mapped", entry.name, entry.address));
+    if (!space_.read(address, code)) {
+      throw std::invalid_argument(std::format("override {} at {:#010x} is not mapped", name, address));
     }
-    const std::uint32_t address = entry.address;
-    overrides_.add(std::move(entry), code);
-    code_->take_over(address);
-    return;
+    return code;
   }
-  throw std::invalid_argument(std::format("override {}: module {} is not mapped", entry.name, entry.module));
+  throw std::invalid_argument(std::format("override {}: module {} is not mapped", name, module_name));
 }
 
 std::uint32_t Process::store(std::string_view bytes) {
