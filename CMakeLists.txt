@@ -187,18 +187,31 @@ if(NOT SDL3_FOUND)
   message(FATAL_ERROR "SDL3 3.2 or newer with headers is required: sudo dnf install SDL3-devel (Fedora), "
                       "sudo apt install libsdl3-dev (Debian/Ubuntu), brew install sdl3 (macOS)")
 endif()
-# GDI's fonts: FreeType reads them, fontconfig finds the host's.
+# GDI's fonts: FreeType reads them; fontconfig, or Android's own matcher, finds the host's.
 find_package(Freetype QUIET)
-find_package(Fontconfig QUIET)
-if(NOT Freetype_FOUND OR NOT Fontconfig_FOUND)
-  message(FATAL_ERROR "FreeType and fontconfig with headers are required: "
-                      "sudo dnf install freetype-devel fontconfig-devel (Fedora), "
-                      "sudo apt install libfreetype-dev libfontconfig-dev (Debian/Ubuntu), "
-                      "brew install freetype fontconfig (macOS)")
+if(ANDROID)
+  if(NOT Freetype_FOUND)
+    message(FATAL_ERROR "FreeType is required: put android-port's native dependency prefix on CMAKE_FIND_ROOT_PATH")
+  endif()
+  if(ANDROID_PLATFORM_LEVEL LESS 29)
+    message(FATAL_ERROR "Android's font matcher needs API level 29 or newer: set -DANDROID_PLATFORM=android-29")
+  endif()
+  target_sources(win32guest PRIVATE src/win32guest/gdi/host_fonts_android.cpp)
+  set(WIN32GUEST_HOST_FONTS android)
+else()
+  find_package(Fontconfig QUIET)
+  if(NOT Freetype_FOUND OR NOT Fontconfig_FOUND)
+    message(FATAL_ERROR "FreeType and fontconfig with headers are required: "
+                        "sudo dnf install freetype-devel fontconfig-devel (Fedora), "
+                        "sudo apt install libfreetype-dev libfontconfig-dev (Debian/Ubuntu), "
+                        "brew install freetype fontconfig (macOS)")
+  endif()
+  target_sources(win32guest PRIVATE src/win32guest/gdi/host_fonts_fontconfig.cpp)
+  set(WIN32GUEST_HOST_FONTS Fontconfig::Fontconfig)
 endif()
 add_library(win32guest::win32guest ALIAS win32guest)
 target_include_directories(win32guest PUBLIC src)
-target_link_libraries(win32guest PUBLIC x86port_runtime lucent::lucent PRIVATE CURL::libcurl SDL3::SDL3-shared Freetype::Freetype Fontconfig::Fontconfig)
+target_link_libraries(win32guest PUBLIC x86port_runtime lucent::lucent PRIVATE CURL::libcurl SDL3::SDL3-shared Freetype::Freetype ${WIN32GUEST_HOST_FONTS})
 target_compile_options(win32guest PRIVATE -Wall -Wextra -Werror)
 
 # Direct3D 9 over DXVK native, for a consumer that turns it on and puts DXVK's prefix on CMAKE_PREFIX_PATH.

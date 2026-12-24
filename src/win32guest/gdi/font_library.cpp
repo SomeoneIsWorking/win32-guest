@@ -1,6 +1,7 @@
 #include "win32guest/gdi/font_library.hpp"
 
-#include <fontconfig/fontconfig.h>
+#include "win32guest/gdi/host_fonts.hpp"
+
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include FT_TRUETYPE_TABLES_H
@@ -28,7 +29,7 @@ std::string lowered(std::string text) {
   return text;
 }
 
-// Faces a Windows install has and fontconfig's default match does not answer for.
+// Faces a Windows install has and the host's default match does not answer for.
 std::string host_family(const std::string &family) {
   return lowered(family) == "lucida console" ? "monospace" : family;
 }
@@ -118,24 +119,8 @@ std::filesystem::path FontLibrary::file_of(const LogFont &font) const {
   if (found != registered_.end()) {
     return found->second;
   }
-  const std::string wanted = host_family(family);
-  FcPattern *const pattern = FcPatternCreate();
-  FcPatternAddString(pattern, FC_FAMILY, reinterpret_cast<const FcChar8 *>(wanted.c_str()));
-  FcPatternAddInteger(pattern, FC_WEIGHT, font.weight >= kBoldWeight ? FC_WEIGHT_BOLD : FC_WEIGHT_REGULAR);
-  FcPatternAddInteger(pattern, FC_SLANT, font.italic != 0 ? FC_SLANT_ITALIC : FC_SLANT_ROMAN);
-  FcConfigSubstitute(nullptr, pattern, FcMatchPattern);
-  FcDefaultSubstitute(pattern);
-  FcResult result = FcResultNoMatch;
-  FcPattern *const match = FcFontMatch(nullptr, pattern, &result);
-  FcPatternDestroy(pattern);
-  std::filesystem::path path;
-  FcChar8 *file = nullptr;
-  if (match != nullptr && FcPatternGetString(match, FC_FILE, 0, &file) == FcResultMatch) {
-    path = reinterpret_cast<const char *>(file);
-  }
-  if (match != nullptr) {
-    FcPatternDestroy(match);
-  }
+  std::filesystem::path path =
+      host_font_file({.family = host_family(family), .bold = font.weight >= kBoldWeight, .italic = font.italic != 0});
   if (path.empty()) {
     throw std::runtime_error(std::format("no font serves \"{}\"", family));
   }

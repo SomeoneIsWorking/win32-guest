@@ -21,9 +21,9 @@ enum class Execution : std::uint8_t {
   kHostCpu,    // the host processor itself, in 32-bit mode (HostCode); Linux x86-64 only
 };
 
-// Runs guest threads. The JIT runs them one at a time under the guest lock; on the host CPU guest code
-// runs in parallel, as on Windows, and only services and overrides take turns. Whatever executes the instructions, an
-// engine stops at every import thunk and every override and has the thread's service() run them.
+// Runs guest threads: guest code in parallel, as on Windows, and only services and overrides in turns, under the guest
+// lock. Whatever executes the instructions, an engine stops at every import thunk and every override and has the
+// thread's service() run them.
 class GuestEngine {
 public:
   GuestEngine() = default;

@@ -20,6 +20,7 @@ std::uint32_t HostProxies::proxy(memory::AddressSpace &space, void *host, std::u
       }
       next_ = *chunk;
       end_ = *chunk + memory::kAllocationGranularity;
+      chunks_[*chunk / memory::kAllocationGranularity] = std::make_unique<Cells>();
     }
     object = next_;
     next_ += kCellBytes;
@@ -27,23 +28,23 @@ std::uint32_t HostProxies::proxy(memory::AddressSpace &space, void *host, std::u
   if (!space.write32(object, vtable) || !space.write32(object + 4, 0)) {
     throw std::runtime_error("cannot write a COM proxy");
   }
-  hosts_.emplace(object, host);
+  *cell(object) = host;
   objects_.emplace(host, object);
   return object;
 }
 
 void *HostProxies::host(std::uint32_t object) const {
-  const auto found = hosts_.find(object);
-  return found == hosts_.end() ? nullptr : found->second;
+  void *const *const found = cell(object);
+  return found == nullptr ? nullptr : *found;
 }
 
 void HostProxies::forget(std::uint32_t object) {
-  const auto found = hosts_.find(object);
-  if (found == hosts_.end()) {
+  void **const found = cell(object);
+  if (found == nullptr || *found == nullptr) {
     return;
   }
-  objects_.erase(found->second);
-  hosts_.erase(found);
+  objects_.erase(*found);
+  *found = nullptr;
   free_.push_back(object);
 }
 

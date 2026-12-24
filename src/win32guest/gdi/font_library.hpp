@@ -47,8 +47,8 @@ struct UnicodeRange {
   std::uint16_t count;
 };
 
-// The fonts a guest can name: the files AddFontResourceEx registered, then the host's through
-// fontconfig. Metrics come from the font file by FreeType under GDI's height rule.
+// The fonts a guest can name: the files AddFontResourceEx registered, then the host's
+// (host_fonts). Metrics come from the font file by FreeType under GDI's height rule.
 class FontLibrary {
 public:
   FontLibrary();

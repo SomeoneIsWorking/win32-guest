@@ -177,7 +177,8 @@ void set_thread_ideal_processor(abi::GuestCall &call, process::Process &process)
 }
 
 void switch_to_thread(abi::GuestCall &call, process::Process &process) {
-  call.ret(process.guest_lock().yield() ? 1 : 0);
+  process.guest_lock().yield();
+  call.ret(1);
 }
 
 constexpr std::array kServices{

@@ -76,6 +76,9 @@ GuestThread::GuestThread(Process &process, Shape shape) : process_(process), thu
   }
   x86p_cpu_reset(&cpu_);
   cpu_.x87.control = kX87Control;
+  // Windows threads compute at 53 bits, which a software x87 does as binary64, exactly. A host
+  // with an x87 of its own declines.
+  static_cast<void>(x86p_x87_set_double_arith(&cpu_.x87, 1));
   cpu_.mxcsr = kThreadMxcsr;
   cpu_.seg[kX86pSegFs] = kTebSelector;
   cpu_.fs_base = teb_;
@@ -166,7 +169,7 @@ bool GuestThread::offer_turn() {
   if (process_.guest_lock().turns().on()) {
     TurnLog::note_release(TurnLog::kRunBudget, 0);
   }
-  static_cast<void>(process_.guest_lock().yield());
+  process_.guest_lock().yield();
   process_.threads().wait_runnable(*this);
   return !process_.exit_requested();
 }

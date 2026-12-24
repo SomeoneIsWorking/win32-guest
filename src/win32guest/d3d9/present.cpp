@@ -70,7 +70,18 @@ void present(abi::GuestCall &call, process::Process &process) {
   if (frames.wanted()) {
     frames.deliver(read_back_buffer(*device));
   }
-  Forward<&IDirect3DDevice9::Present>::handle(call, process);
+  Context context{call, process, bridge};
+  Argument<const RECT *> source(context, call.arg(1));
+  Argument<const RECT *> destination(context, call.arg(2));
+  Argument<HWND> window(context, call.arg(3));
+  Argument<const RGNDATA *> dirty(context, call.arg(4));
+  HRESULT result = D3D_OK;
+  {
+    // Present waits for the screen and for the GPU to catch up.
+    const process::GuestLock::Released released(process.guest_lock());
+    result = device->Present(source.get(), destination.get(), window.get(), dirty.get());
+  }
+  call.ret(static_cast<std::uint32_t>(result));
   frames.count();
 }
 

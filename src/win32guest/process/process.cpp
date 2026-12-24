@@ -54,6 +54,7 @@ std::unique_ptr<GuestEngine> make_engine(memory::AddressSpace &space,
         space.memory(),
         thunks,
         overrides,
+        lock,
         GuestCode::Diagnostics{.profile = options.profile_blocks, .perf_map = options.perf_map});
   }
   if (options.profile_blocks || options.perf_map) {
@@ -74,9 +75,7 @@ Process::Process(const image::ImageFile &executable, const imports::Catalog &cat
       direct_sound_({.silent = options.silent_audio,
                      .refuse_create = options.refuse_direct_sound_create,
                      .dump_directory = std::move(options.audio_dump_directory)}),
-      thunks_(space_, catalog),
-      guest_lock_(options.execution == Execution::kHostCpu ? GuestLock::Order::kFirstCome : GuestLock::Order::kArrival),
-      code_(make_engine(space_, thunks_, overrides_, guest_lock_, options)),
+      thunks_(space_, catalog), code_(make_engine(space_, thunks_, overrides_, guest_lock_, options)),
       loader_(space_, search_directories(executable, options), options.host_modules, thunks_),
       executable_(loader_.load_executable(executable)), peb_(make_peb(space_, executable_, heaps_.process_heap())),
       static_tls_(space_, mapped_images(loader_)), extensions_(std::move(options.extensions)),

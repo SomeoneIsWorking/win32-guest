@@ -2,7 +2,9 @@
 
 #include "win32guest/memory/address_space.hpp"
 
+#include <array>
 #include <cstdint>
+#include <memory>
 #include <unordered_map>
 #include <vector>
 
@@ -23,8 +25,19 @@ public:
 
 private:
   static constexpr std::uint32_t kCellBytes = 8;
+  // One allocation's cells: the host object behind each, null for a free one.
+  using Cells = std::array<void *, memory::kAllocationGranularity / kCellBytes>;
 
-  std::unordered_map<std::uint32_t, void *> hosts_;
+  // The entry for a cell's address; null outside every allocation.
+  [[nodiscard]] void **cell(std::uint32_t object) const {
+    const auto &cells = chunks_[object / memory::kAllocationGranularity];
+    return cells == nullptr || object % kCellBytes != 0
+               ? nullptr
+               : &(*cells)[object % memory::kAllocationGranularity / kCellBytes];
+  }
+
+  // By guest address: every method call on a proxy looks here.
+  std::vector<std::unique_ptr<Cells>> chunks_{(std::uint64_t{1} << 32) / memory::kAllocationGranularity};
   std::unordered_map<void *, std::uint32_t> objects_;
   std::vector<std::uint32_t> free_;
   std::uint32_t next_ = 0;

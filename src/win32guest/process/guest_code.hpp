@@ -7,19 +7,23 @@
 #include "cpu.h"
 #include "jit_engine.h"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <vector>
 
 namespace win32guest::process {
 
+class GuestLock;
 class GuestThread;
 
-// Translated execution: the process's one JIT engine. Every guest thread runs through it, one at a time under the guest
-// lock; the running thread is the run's user, so translations are shared and a thread switch keeps
-// them.
+// Translated execution. Guest threads run in parallel, so each host thread has a JIT engine of its own
+// while it runs guest code; one a finished thread leaves goes to the next, with its translations. The
+// running guest thread is the run's user.
 class GuestCode final : public GuestEngine {
 public:
   struct Diagnostics {
@@ -33,14 +37,23 @@ public:
   GuestCode(const X86pMem &memory,
             imports::ThunkTable &thunks,
             const GuestOverrides &overrides,
+            GuestLock &lock,
             Diagnostics diagnostics);
 
-  // A spent run budget is a fixed count of block entries.
+  ~GuestCode() override;
+  GuestCode(const GuestCode &) = delete;
+  GuestCode &operator=(const GuestCode &) = delete;
+  GuestCode(GuestCode &&) = delete;
+  GuestCode &operator=(GuestCode &&) = delete;
+
+  // A spent run budget is a fixed count of block entries, after which the thread offers its turn only if
+  // interrupt() asked since it last did.
   X86pJitRunStatus run(X86pCpu &cpu, GuestThread &thread, std::string &reason) override;
   // Drops any translation holding `address`, so a lookup there asks the intercept again.
   void take_over(std::uint32_t address) override;
-  // A run budget already bounds every run.
-  void interrupt() override {}
+  void interrupt() override {
+    ++interrupts_;
+  }
   // The most entered guest blocks, logged, when the engine profiles.
   void report() const override;
 
@@ -50,19 +63,37 @@ private:
       x86p_jit_engine_destroy(engine);
     }
   };
+  using Engine = std::unique_ptr<X86pJitEngine, EngineDeleter>;
+  // Every engine made, and those no thread holds.
+  struct Pool {
+    std::mutex mutex;
+    std::vector<Engine> all;
+    std::vector<X86pJitEngine *> free;
+  };
+  class Lease;
 
+  [[nodiscard]] Engine make_engine();
+  // The calling host thread's engine, held until the thread ends.
+  Lease &lease();
+
+  static void report_profile(const X86pJitProfile &profile);
   static void translated(void *user, std::uint32_t guest_eip, const void *host, std::size_t host_bytes);
   static int intercept(const X86pCpu *cpu, void *user, void *run_user);
   static int boundary(std::uint32_t eip, void *user);
   static std::uint32_t run_stop(void *run_user);
+  // Runs the thread's service under the guest lock.
   static X86pJitDispatchResult dispatch(X86pCpu *cpu, void *user, void *run_user);
   [[nodiscard]] bool stops_at(std::uint32_t eip) const {
     return thunks_.contains(eip) || overrides_.contains(eip);
   }
 
+  const X86pMem &memory_;
   imports::ThunkTable &thunks_;
   const GuestOverrides &overrides_;
-  std::unique_ptr<X86pJitEngine, EngineDeleter> engine_;
+  GuestLock &lock_;
+  Diagnostics diagnostics_;
+  std::shared_ptr<Pool> pool_ = std::make_shared<Pool>();
+  std::atomic<std::uint64_t> interrupts_ = 0;
   struct FileCloser {
     void operator()(std::FILE *file) const {
       static_cast<void>(std::fclose(file));

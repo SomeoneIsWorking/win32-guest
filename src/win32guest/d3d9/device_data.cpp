@@ -1,6 +1,9 @@
 #include "win32guest/d3d9/device_data.hpp"
 
+#include <chrono>
 #include <format>
+#include <thread>
+#include <utility>
 #include <vector>
 
 namespace win32guest::d3d9 {
@@ -252,7 +255,12 @@ void draw_indexed_primitive_up(abi::GuestCall &call, process::Process &process) 
       type, min_vertex, vertex_span, primitives, indices.data(), index_format, vertices.data(), stride)));
 }
 
-// (this, data, size, flags): a null buffer asks only whether the result is ready.
+// Between two looks at a query the guest waits for.
+constexpr std::chrono::microseconds kQueryPoll{100};
+
+// (this, data, size, flags): a null buffer asks only whether the result is ready. A guest that waits
+// for the GPU asks again and again; from the second time on it sleeps, so that waiting costs no
+// processor and the GPU's own threads can run.
 void query_get_data(abi::GuestCall &call, process::Process &process) {
   Context context{call, process, process.extension<Bridge>()};
   auto *const query = static_cast<IDirect3DQuery9 *>(context.bridge.host(call.arg(0)));
@@ -262,6 +270,11 @@ void query_get_data(abi::GuestCall &call, process::Process &process) {
       query->GetData(address == 0 ? nullptr : data.data(), static_cast<DWORD>(data.size()), call.arg(3));
   if (result == D3D_OK) {
     write_array(call.memory(), address, data);
+  }
+  thread_local std::uint32_t unready = 0;
+  if (std::exchange(unready, result == S_FALSE ? call.arg(0) : 0) == call.arg(0) && result == S_FALSE) {
+    const process::GuestLock::Released released(process.guest_lock());
+    std::this_thread::sleep_for(kQueryPoll);
   }
   call.ret(static_cast<std::uint32_t>(result));
 }
