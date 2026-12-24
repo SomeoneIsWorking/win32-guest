@@ -9,6 +9,10 @@ class Process;
 
 namespace win32guest::services {
 
+// Host mouse motion to the guest: the cursor moves by it inside its clip rectangle, a mickey to a
+// pixel, and WM_MOUSEMOVE is posted to the window with the mouse capture, else to the one moved over.
+void route_mouse_motion(process::Process &process, const user::MouseChange &change);
+
 // A host mouse button change to the guest: the button's key state, then its button message at the
 // guest's cursor, posted to the window with the mouse capture, else to the window clicked. A press
 // that doubles the last one is a double-click message when the window's class asks for them.

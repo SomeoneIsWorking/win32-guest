@@ -29,6 +29,7 @@ constexpr std::array kButtons{
     Button{.virtual_key = 0x06, .held = 0x0040, .down = 0x020b, .side = 2},
 };
 
+constexpr std::uint32_t kWmMouseMove = 0x0200;
 constexpr std::uint8_t kVkShift = 0x10;
 constexpr std::uint8_t kVkControl = 0x11;
 constexpr std::uint32_t kMkShift = 0x0004;
@@ -43,16 +44,45 @@ std::uint32_t held_flags(const user::KeyStates &keys) {
   return flags;
 }
 
+// The window a mouse message about the host window `host` goes to: the capture's, else its own.
+std::shared_ptr<user::Window> mouse_target(process::Process &process, std::uint32_t host, std::uint32_t &handle) {
+  const user::Windows &windows = process.windows();
+  const std::uint32_t capture = windows.role(user::WindowRole::Capture);
+  handle = capture != 0 ? capture : windows.by_host(host);
+  return windows.get(handle);
+}
+
+std::uint32_t client_point(const user::Window &window, user::Point cursor) {
+  const user::Rect client = window.client_rect();
+  return make_lparam(cursor.x - client.left, cursor.y - client.top);
+}
+
 } // namespace
+
+void route_mouse_motion(process::Process &process, const user::MouseChange &change) {
+  user::Desktop &desktop = process.desktop();
+  const user::Point before = desktop.cursor();
+  desktop.move_cursor({before.x + change.x, before.y + change.y});
+  const user::Point cursor = desktop.cursor();
+  std::uint32_t target = 0;
+  const std::shared_ptr<user::Window> window = mouse_target(process, change.window, target);
+  if (!window || (cursor.x == before.x && cursor.y == before.y)) {
+    return;
+  }
+  post_message(process,
+               window->thread(),
+               {.window = target,
+                .message = kWmMouseMove,
+                .wparam = held_flags(process.keyboard().async),
+                .lparam = client_point(*window, cursor)});
+}
 
 void route_mouse_button(process::Process &process, const user::MouseChange &change) {
   const Button &button = kButtons.at(change.button);
   user::KeyStates &keys = process.keyboard().async;
   keys.press(button.virtual_key, change.pressed);
-  const user::Windows &windows = process.windows();
-  const std::uint32_t capture = windows.role(user::WindowRole::Capture);
-  const std::uint32_t target = capture != 0 ? capture : windows.by_host(change.window);
-  const std::shared_ptr<user::Window> window = windows.get(target);
+  std::uint32_t target = 0;
+  const std::shared_ptr<user::Window> window = mouse_target(process, change.window, target);
   if (!window) {
     return;
   }
@@ -62,13 +92,12 @@ void route_mouse_button(process::Process &process, const user::MouseChange &chan
       process.mouse_clicks().doubles({.window = target, .button = change.button, .at = cursor, .time = change.time})) {
     message = button.down + 2;
   }
-  const user::Rect client = window->client_rect();
   post_message(process,
                window->thread(),
                {.window = target,
                 .message = message,
                 .wparam = held_flags(keys) | (button.side << 16U),
-                .lparam = make_lparam(cursor.x - client.left, cursor.y - client.top)});
+                .lparam = client_point(*window, cursor)});
 }
 
 void synchronize_mouse_button(process::Process &process, const user::Message &message) {

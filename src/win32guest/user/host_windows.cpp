@@ -256,7 +256,7 @@ void HostWindows::take_motion(const SDL_MouseMotionEvent &motion, HostInput &inp
   }
   motion_x_ -= static_cast<float>(whole_x);
   motion_y_ -= static_cast<float>(whole_y);
-  input.mouse.push_back({.kind = MouseChange::Kind::Motion, .x = whole_x, .y = whole_y});
+  input.mouse.push_back({.kind = MouseChange::Kind::Motion, .x = whole_x, .y = whole_y, .window = motion.windowID});
 }
 
 void HostWindows::take_wheel(float travel, HostInput &input) {

@@ -162,6 +162,8 @@ void deliver_host_events(process::Process &process, std::uint32_t thread) {
     process.raw_mouse().publish(change);
     if (change.kind == user::MouseChange::Kind::Button) {
       route_mouse_button(process, change);
+    } else if (change.kind == user::MouseChange::Kind::Motion) {
+      route_mouse_motion(process, change);
     }
   }
   for (const user::PadChange &change : input.pads) {
