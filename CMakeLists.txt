@@ -242,9 +242,11 @@ if(WIN32GUEST_D3D9)
     src/win32guest/d3d9/frame_capture.cpp
     src/win32guest/d3d9/locked_memory.cpp
     src/win32guest/d3d9/locks.cpp
+    src/win32guest/d3d9/overwriting_draw.cpp
     src/win32guest/d3d9/parameters.cpp
     src/win32guest/d3d9/pipeline_objects.cpp
     src/win32guest/d3d9/present.cpp
+    src/win32guest/d3d9/shader_code.cpp
     src/win32guest/d3d9/query_interface.cpp
     src/win32guest/d3d9/resources.cpp
     src/win32guest/d3d9/swap_chain.cpp

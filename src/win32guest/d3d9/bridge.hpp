@@ -6,6 +6,7 @@
 #include "win32guest/d3d9/frame_capture.hpp"
 #include "win32guest/d3d9/frame_overlay.hpp"
 #include "win32guest/d3d9/locked_memory.hpp"
+#include "win32guest/d3d9/overwriting_draw.hpp"
 #include "win32guest/imports/catalog.hpp"
 #include "win32guest/process/host_extension.hpp"
 #include "win32guest/process/process.hpp"
@@ -61,6 +62,20 @@ public:
   FrameCapture &frames() {
     return frames_;
   }
+  // A graphics chip that draws in tiles first reads the target's old colours back, so before a draw that replaces them
+  // all the target is cleared, which spares the reading. For a port to choose, before the guest runs: it helps only
+  // such chips.
+  void clear_what_is_overwritten() {
+    clears_overwritten_ = true;
+  }
+  // Clears the target if the draw about to be made with the device's state replaces all of it and the port chose so.
+  // For host code standing in for a guest function that has the triangles in memory; a draw from the guest's memory
+  // asks itself.
+  void clear_if_overwritten(IDirect3DDevice9 &device, const DrawnTriangles &triangles) const {
+    if (clears_overwritten_ && overwrites_target(device, triangles)) {
+      device.Clear(0, nullptr, D3DCLEAR_TARGET, 0, 0.0F, 0);
+    }
+  }
   // What the port draws over the guest's frames; set before the guest runs, null for nothing.
   void set_overlay(std::shared_ptr<FrameOverlay> overlay) {
     overlay_ = std::move(overlay);
@@ -78,6 +93,7 @@ private:
   DeviceStates states_;
   FrameCapture frames_;
   std::shared_ptr<FrameOverlay> overlay_;
+  bool clears_overwritten_ = false;
 };
 
 // The d3d9.dll exports and every interface method with a handler.

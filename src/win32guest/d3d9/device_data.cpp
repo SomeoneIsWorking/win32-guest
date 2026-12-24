@@ -272,6 +272,13 @@ void draw_indexed_primitive_up(abi::GuestCall &call, process::Process &process) 
   const std::uint32_t index_bytes = index_format == D3DFMT_INDEX32 ? 4 : 2;
   const ArrayArgument<std::uint8_t> indices(call.memory(), call.arg(5), vertex_count(type, primitives) * index_bytes);
   const ArrayArgument<std::uint8_t> vertices(call.memory(), call.arg(7), (min_vertex + vertex_span) * stride);
+  constexpr std::uint32_t kRectangle = 2; // triangles
+  if (type == D3DPT_TRIANGLELIST && primitives == kRectangle && min_vertex == 0 && index_bytes == 2) {
+    context.bridge.clear_if_overwritten(*device(context),
+                                        {.vertices = {vertices.data(), std::size_t{vertex_span} * stride},
+                                         .stride = stride,
+                                         .indices = {indices.data(), std::size_t{primitives} * 3 * index_bytes}});
+  }
   call.ret(static_cast<std::uint32_t>(device(context)->DrawIndexedPrimitiveUP(
       type, min_vertex, vertex_span, primitives, indices.data(), index_format, vertices.data(), stride)));
 }
