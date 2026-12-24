@@ -97,12 +97,12 @@ private:
   std::uint64_t interrupts_seen_ = 0;
 };
 
-GuestCode::GuestCode(const X86pMem &memory,
+GuestCode::GuestCode(const memory::AddressSpace &space,
                      imports::ThunkTable &thunks,
                      const GuestOverrides &overrides,
                      GuestLock &lock,
                      Diagnostics diagnostics)
-    : memory_(memory), thunks_(thunks), overrides_(overrides), lock_(lock), diagnostics_(diagnostics) {
+    : space_(space), thunks_(thunks), overrides_(overrides), lock_(lock), diagnostics_(diagnostics) {
 #if defined(__aarch64__)
   handle_misaligned_accesses();
 #endif
@@ -124,12 +124,16 @@ GuestCode::Engine GuestCode::make_engine() {
   const auto refuse = [&reason](const char *what) {
     throw std::runtime_error(std::format("{}: {}", what, reason.data()));
   };
-  Engine engine(x86p_jit_engine_create(&memory_, kCodeBytes, kCacheBlocks, reason.data(), reason.size()));
+  Engine engine(x86p_jit_engine_create(&space_.memory(), kCodeBytes, kCacheBlocks, reason.data(), reason.size()));
   if (!engine) {
     refuse("JIT engine");
   }
   if (x86p_jit_engine_set_parallel(engine.get(), 1, reason.data(), reason.size()) == 0) {
     refuse("JIT for parallel threads");
+  }
+  const X86pJitFlagFlow flag_flow{.readable = readable, .user = this};
+  if (x86p_jit_engine_set_flag_flow(engine.get(), &flag_flow, reason.data(), reason.size()) == 0) {
+    refuse("JIT flag flow");
   }
   // Translations run with the host x87 at a Windows thread's control word, so the JIT's inline x87
   // forms (exact only while the guest's word equals the host's) apply to the guest's threads.
@@ -237,6 +241,10 @@ void GuestCode::take_over(std::uint32_t address) {
 
 int GuestCode::intercept(const X86pCpu *cpu, void *user, void * /*run_user*/) {
   return static_cast<const GuestCode *>(user)->stops_at(cpu->eip) ? 1 : 0;
+}
+
+int GuestCode::readable(std::uint32_t eip, std::uint32_t bytes, void *user) {
+  return static_cast<const GuestCode *>(user)->space_.view({eip, bytes}) != nullptr ? 1 : 0;
 }
 
 int GuestCode::boundary(std::uint32_t eip, void *user) {

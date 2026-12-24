@@ -51,7 +51,7 @@ std::unique_ptr<GuestEngine> make_engine(memory::AddressSpace &space,
                                          const ProcessOptions &options) {
   if (options.execution == Execution::kTranslated) {
     return std::make_unique<GuestCode>(
-        space.memory(),
+        space,
         thunks,
         overrides,
         lock,
