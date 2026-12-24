@@ -4,13 +4,16 @@
 #include "win32guest/com/host_proxies.hpp"
 #include "win32guest/d3d9/device_states.hpp"
 #include "win32guest/d3d9/frame_capture.hpp"
+#include "win32guest/d3d9/frame_overlay.hpp"
 #include "win32guest/d3d9/locked_memory.hpp"
 #include "win32guest/imports/catalog.hpp"
 #include "win32guest/process/host_extension.hpp"
 #include "win32guest/process/process.hpp"
 
 #include <cstdint>
+#include <memory>
 #include <span>
+#include <utility>
 
 namespace win32guest::d3d9 {
 
@@ -25,6 +28,7 @@ public:
   // The same for an object the guest has just created. The last object at its address may have gone without the
   // guest's Release saying so: a texture's surface answers the texture's count, and goes with the texture.
   std::uint32_t created(process::Process &process, void *host, std::span<const imports::Service> slots) {
+    states_.released();
     proxies_.forget_host(host);
     return guest(process, host, slots);
   }
@@ -42,6 +46,7 @@ public:
   }
   // The guest released the host object's last reference.
   void released(std::uint32_t object) {
+    states_.released();
     proxies_.forget(object);
   }
   // The guest blocks standing for DXVK's locked memory.
@@ -56,6 +61,13 @@ public:
   FrameCapture &frames() {
     return frames_;
   }
+  // What the port draws over the guest's frames; set before the guest runs, null for nothing.
+  void set_overlay(std::shared_ptr<FrameOverlay> overlay) {
+    overlay_ = std::move(overlay);
+  }
+  [[nodiscard]] FrameOverlay *overlay() const {
+    return overlay_.get();
+  }
 
 private:
   [[noreturn]] static void no_object(std::uint32_t object);
@@ -65,6 +77,7 @@ private:
   LockedMemory locks_;
   DeviceStates states_;
   FrameCapture frames_;
+  std::shared_ptr<FrameOverlay> overlay_;
 };
 
 // The d3d9.dll exports and every interface method with a handler.

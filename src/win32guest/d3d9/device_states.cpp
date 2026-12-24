@@ -37,6 +37,17 @@ void set_sampler_state(abi::GuestCall &call, process::Process &process) {
   call.ret(static_cast<std::uint32_t>(result));
 }
 
+// (this, sampler, texture)
+void set_texture(abi::GuestCall &call, process::Process &process) {
+  Bridge &bridge = process.extension<Bridge>();
+  auto *const texture = static_cast<IDirect3DBaseTexture9 *>(bridge.host(call.arg(2)));
+  const HRESULT result = device(bridge, call).SetTexture(call.arg(1), texture);
+  if (SUCCEEDED(result)) {
+    bridge.states().set_texture(call.arg(0), {.sampler = call.arg(1), .object = call.arg(2)});
+  }
+  call.ret(static_cast<std::uint32_t>(result));
+}
+
 // (this, stream, frequency)
 void set_stream_source_freq(abi::GuestCall &call, process::Process &process) {
   Bridge &bridge = process.extension<Bridge>();
@@ -53,7 +64,11 @@ void create_device(abi::GuestCall &call, process::Process &process) {
 }
 
 void reset(abi::GuestCall &call, process::Process &process) {
-  process.extension<Bridge>().states().record(false);
+  Bridge &bridge = process.extension<Bridge>();
+  bridge.states().record(false);
+  if (FrameOverlay *const overlay = bridge.overlay(); overlay != nullptr) {
+    overlay->device_resets();
+  }
   Forward<&IDirect3DDevice9::Reset>::handle(call, process);
 }
 

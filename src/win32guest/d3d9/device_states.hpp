@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -8,7 +9,8 @@ namespace win32guest::d3d9 {
 
 // The render, sampler and stream frequency states a device is known to have, so that setting one to what it is already
 // costs no call: games set most of theirs before every draw. Every guest call that changes one comes through here, and
-// whatever may change them unseen forgets them all. Kept for the device that last set one.
+// whatever may change them unseen forgets them all. Kept for the device that last set one. A texture is known by the
+// guest's pointer, which may stand for another object once any object is gone, so then no texture is.
 class DeviceStates {
 public:
   static constexpr std::size_t kRenderStates = 256;
@@ -20,6 +22,10 @@ public:
   struct SamplerState {
     std::uint32_t sampler;
     std::uint32_t state;
+  };
+  struct SamplerTexture {
+    std::uint32_t sampler;
+    std::uint32_t object; // the guest's pointer, 0 for none
   };
 
   // A sampler's place among those kept; kSamplers or more for no sampler.
@@ -38,6 +44,12 @@ public:
     std::array<std::uint64_t, kRenderStates> render{};
     std::array<std::uint64_t, kSamplers * kSamplerStates> sampler{};
     std::array<std::uint64_t, kStreams> frequency{};
+    struct Bound {
+      std::uint64_t object = 0;
+      std::uint32_t releases = 0; // `released` as it was bound
+    };
+    std::array<Bound, kSamplers> texture{};
+    std::atomic<std::uint32_t> released = 0; // objects gone; any thread may release one
 
     // Whether the guest's `owner` has the state at `value` already.
     [[nodiscard]] bool render_is(std::uint32_t owner, std::uint32_t state, std::uint32_t value) const {
@@ -50,6 +62,11 @@ public:
     }
     [[nodiscard]] bool frequency_is(std::uint32_t owner, std::uint32_t stream, std::uint32_t value) const {
       return owner == device && stream < kStreams && frequency[stream] == (kKnown | value);
+    }
+    [[nodiscard]] bool texture_is(std::uint32_t owner, const SamplerTexture &which) const {
+      const std::uint32_t place = sampler_place(which.sampler);
+      return owner == device && place < kSamplers && texture[place].object == (kKnown | which.object) &&
+             texture[place].releases == released.load(std::memory_order_acquire);
     }
   };
   [[nodiscard]] const Values &values() const {
@@ -74,8 +91,24 @@ public:
     }
   }
 
+  void set_texture(std::uint32_t device, const SamplerTexture &which) {
+    const std::uint32_t place = sampler_place(which.sampler);
+    if (place < kSamplers && keeps(device)) {
+      values_.texture[place] = {.object = kKnown | which.object,
+                                .releases = values_.released.load(std::memory_order_acquire)};
+    }
+  }
+  // An object is gone, and its guest pointer may come to stand for another.
+  void released() {
+    values_.released.fetch_add(1, std::memory_order_acq_rel);
+  }
+
   void forget() {
-    values_ = {};
+    values_.device = 0;
+    values_.render.fill(0);
+    values_.sampler.fill(0);
+    values_.frequency.fill(0);
+    values_.texture.fill({});
   }
   void record(bool recording) {
     forget();

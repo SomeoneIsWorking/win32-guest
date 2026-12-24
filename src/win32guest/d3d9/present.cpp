@@ -66,6 +66,9 @@ std::optional<CapturedFrame> read_back_buffer(IDirect3DDevice9 &device) {
 void present(abi::GuestCall &call, process::Process &process) {
   Bridge &bridge = process.extension<Bridge>();
   auto *const device = static_cast<IDirect3DDevice9 *>(bridge.host(call.arg(0)));
+  if (FrameOverlay *const overlay = bridge.overlay(); overlay != nullptr) {
+    overlay->draw(*device);
+  }
   FrameCapture &frames = bridge.frames();
   if (frames.wanted()) {
     frames.deliver(read_back_buffer(*device));

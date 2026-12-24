@@ -75,7 +75,7 @@ constexpr std::array kDevice9{
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, SetClipStatus),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, GetClipStatus),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, GetTexture),
-    WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, SetTexture),
+    process::unlocked_service<&set_texture, 3>({"d3d9.dll", "IDirect3DDevice9::SetTexture"}),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, GetTextureStageState),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, SetTextureStageState),
     WIN32GUEST_D3D9_SLOT(IDirect3DDevice9, GetSamplerState),

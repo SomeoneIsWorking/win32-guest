@@ -7,6 +7,7 @@ namespace win32guest::d3d9 {
 // The methods that set the states DeviceStates keeps, and those that change them out of its sight.
 void set_render_state(abi::GuestCall &call, process::Process &process);
 void set_sampler_state(abi::GuestCall &call, process::Process &process);
+void set_texture(abi::GuestCall &call, process::Process &process);
 void set_stream_source_freq(abi::GuestCall &call, process::Process &process);
 void create_device(abi::GuestCall &call, process::Process &process);
 void reset(abi::GuestCall &call, process::Process &process);
