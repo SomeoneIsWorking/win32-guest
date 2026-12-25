@@ -2,8 +2,13 @@
 
 #include <curl/curl.h>
 
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
+#include <string>
 #include <string_view>
+#include <system_error>
 
 namespace win32guest::net {
 namespace {
@@ -54,6 +59,33 @@ std::size_t on_body(char *data, std::size_t size, std::size_t count, void *user)
   static_cast<HttpResponse *>(user)->body.append(data, size * count);
   return size * count;
 }
+
+#if defined(__ANDROID__)
+// The certificates the device trusts, one after the other: Android keeps each in a file of its own, under names OpenSSL
+// does not look for, and libcurl knows of no place there.
+std::string trusted_certificates() {
+  std::string all;
+  // The first since Android 14.
+  for (const char *const folder : {"/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts"}) {
+    std::error_code error;
+    for (const auto &entry : std::filesystem::directory_iterator(folder, error)) {
+      std::ifstream file(entry.path(), std::ios::binary);
+      all.append(std::istreambuf_iterator<char>(file), {});
+      all += '\n';
+    }
+    if (!all.empty()) {
+      break;
+    }
+  }
+  return all;
+}
+
+void trust_the_devices_certificates(CURL *handle) {
+  static std::string certificates = trusted_certificates();
+  curl_blob blob{.data = certificates.data(), .len = certificates.size(), .flags = CURL_BLOB_NOCOPY};
+  curl_easy_setopt(handle, CURLOPT_CAINFO_BLOB, &blob);
+}
+#endif
 
 HttpFailure failure_of(CURLcode code) {
   switch (code) {
@@ -120,6 +152,9 @@ HttpOutcome perform(const HttpExchange &exchange) {
   curl_easy_setopt(handle, CURLOPT_HEADERDATA, &response);
   curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, on_body);
   curl_easy_setopt(handle, CURLOPT_WRITEDATA, &response);
+#if defined(__ANDROID__)
+  trust_the_devices_certificates(handle);
+#endif
   const CURLcode code = curl_easy_perform(handle);
   if (code != CURLE_OK) {
     return {std::nullopt, failure_of(code), curl_easy_strerror(code)};
