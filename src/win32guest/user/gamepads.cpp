@@ -5,6 +5,7 @@
 #include <lucent/log.h>
 
 #include <algorithm>
+#include <utility>
 
 namespace win32guest::user {
 namespace {
@@ -140,6 +141,24 @@ std::optional<PadState> Gamepads::state(std::uint32_t slot) const {
     return std::nullopt;
   }
   return slots_.at(slot).state;
+}
+
+std::optional<std::uint32_t> Gamepads::device(std::uint32_t slot) const {
+  if (slot >= slots_.size() || slots_.at(slot).pad == nullptr) {
+    return std::nullopt;
+  }
+  return slots_.at(slot).device;
+}
+
+bool Gamepads::move(std::uint32_t from, std::uint32_t to) {
+  if (!device(from) || to >= slots_.size() || device(to)) {
+    return false;
+  }
+  slots_.at(to) = std::exchange(slots_.at(from), {});
+  ++slots_.at(to).state.packet;
+  lucent::info(
+      "user", "gamepad {} goes from XInput user {} to {}", SDL_GetGamepadName(slots_.at(to).pad.get()), from, to);
+  return true;
 }
 
 bool Gamepads::vibrate(std::uint32_t slot, PadVibration vibration) {

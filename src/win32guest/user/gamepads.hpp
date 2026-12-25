@@ -48,6 +48,11 @@ public:
   [[nodiscard]] std::optional<PadState> state(std::uint32_t slot) const;
   // False when no gamepad sits in `slot`.
   bool vibrate(std::uint32_t slot, PadVibration vibration);
+  // The host's number of the gamepad in `slot`, PadChange::device; empty when none sits there.
+  [[nodiscard]] std::optional<std::uint32_t> device(std::uint32_t slot) const;
+  // Gives the gamepad in `from` to another XInput user, what it holds pressed included: the guest sees it leave one
+  // slot and arrive in the other. False when `from` has none or `to` is taken.
+  bool move(std::uint32_t from, std::uint32_t to);
 
 private:
   struct Slot {
