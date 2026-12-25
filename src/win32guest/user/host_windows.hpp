@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 struct SDL_Window;
@@ -75,7 +76,8 @@ public:
   [[nodiscard]] bool started() const {
     return started_;
   }
-  // Every host event that arrived since the last take, except those `taken` claims for the host.
+  // Every host event that arrived since the last take, except those `taken` claims for the host. It hears of the app
+  // leaving a phone's screen (SDL_EVENT_WILL_ENTER_BACKGROUND) before the host stops this thread for it.
   HostInput take_events(const std::function<bool(const SDL_Event &)> &taken);
   // Until a host event arrives or wake() is called; on the main thread once started, without the
   // guest lock.
@@ -85,6 +87,7 @@ public:
 
 private:
   void start();
+  static bool app_leaves(void *windows, SDL_Event *event);
   // `size` in the units SDL sizes windows in.
   [[nodiscard]] Point host_size(Point size) const;
 
@@ -94,6 +97,10 @@ private:
   bool hidden_;
   bool display_pixels_;
   bool started_ = false;
+  // While take_events() asks SDL: whom it tells, and its thread.
+  const std::function<bool(const SDL_Event &)> *taken_ = nullptr;
+  std::thread::id taker_;
+  bool told_leaving_ = false;
   std::uint32_t wake_event_ = 0;
   // The fractions of a mickey and of a wheel unit the host reported and no change carried yet.
   float motion_x_ = 0;

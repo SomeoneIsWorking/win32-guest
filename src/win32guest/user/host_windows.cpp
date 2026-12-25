@@ -8,6 +8,8 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <thread>
+#include <utility>
 
 namespace win32guest::user {
 namespace {
@@ -88,6 +90,7 @@ Point HostWindows::host_size(Point size) const {
 
 HostWindows::~HostWindows() {
   if (started_) {
+    SDL_RemoveEventWatch(app_leaves, this);
     SDL_QuitSubSystem(subsystems(hidden_));
   }
 }
@@ -104,6 +107,10 @@ void HostWindows::start() {
   wake_event_ = SDL_RegisterEvents(1);
   if (wake_event_ == 0) {
     throw std::runtime_error("the host window system has no event number left for wakes");
+  }
+  // SDL holds this thread while a phone's app is off the screen, so what tells of that is in its queue only afterwards.
+  if (!SDL_AddEventWatch(app_leaves, this)) {
+    throw std::runtime_error(std::string("watch the host's events: ") + SDL_GetError());
   }
   started_ = true;
 }
@@ -162,13 +169,33 @@ void HostWindows::retitle(SDL_Window *window, const std::string &title) {
   }
 }
 
+bool HostWindows::app_leaves(void *windows, SDL_Event *event) {
+  auto &self = *static_cast<HostWindows *>(windows);
+  if (event->type == SDL_EVENT_WILL_ENTER_BACKGROUND && self.taken_ != nullptr &&
+      std::this_thread::get_id() == self.taker_) {
+    static_cast<void>((*self.taken_)(*event));
+    self.told_leaving_ = true;
+  }
+  return true;
+}
+
 HostInput HostWindows::take_events(const std::function<bool(const SDL_Event &)> &taken) {
   HostInput input;
   if (!started_) {
     return input;
   }
   SDL_Event event;
-  while (SDL_PollEvent(&event)) {
+  const auto next = [&] {
+    taker_ = std::this_thread::get_id();
+    taken_ = &taken;
+    const bool there = SDL_PollEvent(&event);
+    taken_ = nullptr;
+    return there;
+  };
+  while (next()) {
+    if (event.type == SDL_EVENT_WILL_ENTER_BACKGROUND && std::exchange(told_leaving_, false)) {
+      continue; // app_leaves() was there for it
+    }
     if (taken(event)) {
       continue;
     }
