@@ -25,8 +25,14 @@ public:
   // A guest object and its subresource (buffer 0, a level, or a face and level).
   using Key = std::pair<std::uint32_t, std::uint32_t>;
 
-  // The guest address standing for `bytes` of DXVK memory at `host`.
-  std::uint32_t open(process::Process &process, Key key, std::uint8_t *host, std::uint32_t bytes, LockCopies copies);
+  // The guest address standing for `bytes` of DXVK memory at `host`. A guest may lock more than there is and writes
+  // only what fits; `asked` is then the size of its block, and no more than `bytes` of it is ever copied.
+  std::uint32_t open(process::Process &process,
+                     Key key,
+                     std::uint8_t *host,
+                     std::uint32_t bytes,
+                     LockCopies copies,
+                     std::uint32_t asked = 0);
   // Copies the newest lock of `key` back as it asks and frees its block; false when none is open.
   bool close(process::Process &process, Key key);
 

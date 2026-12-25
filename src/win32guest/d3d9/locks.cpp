@@ -1,5 +1,6 @@
 #include "win32guest/d3d9/locks.hpp"
 
+#include <algorithm>
 #include <format>
 
 namespace win32guest::d3d9 {
@@ -163,9 +164,11 @@ template <typename I> void lock_buffer(abi::GuestCall &call, process::Process &p
     call.ret(static_cast<std::uint32_t>(result));
     return;
   }
-  const std::uint32_t bytes = size != 0 ? size : desc.size - offset;
+  // Copying back all of a lock larger than the buffer would overwrite what lies behind it.
+  const std::uint32_t there = desc.size - std::min(offset, desc.size);
+  const std::uint32_t bytes = size != 0 ? std::min(size, there) : there;
   const std::uint32_t address = locks(process).open(
-      process, {object, 0}, static_cast<std::uint8_t *>(host), bytes, copies(flags, desc.write_only));
+      process, {object, 0}, static_cast<std::uint8_t *>(host), bytes, copies(flags, desc.write_only), size);
   store32(call.memory(), out, address);
   call.ret(static_cast<std::uint32_t>(result));
 }
