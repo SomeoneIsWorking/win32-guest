@@ -50,6 +50,7 @@
 #include "win32guest/services/user32_devices.hpp"
 #include "win32guest/services/user32_hooks.hpp"
 #include "win32guest/services/user32_input.hpp"
+#include "win32guest/services/user32_message_box.hpp"
 #include "win32guest/services/user32_messages.hpp"
 #include "win32guest/services/user32_monitors.hpp"
 #include "win32guest/services/user32_rects.hpp"
@@ -107,6 +108,7 @@ imports::Catalog standard_catalog() {
   catalog.add(user32_devices());
   catalog.add(user32_hooks());
   catalog.add(user32_input());
+  catalog.add(user32_message_box());
   catalog.add(user32_messages());
   catalog.add(user32_cursor());
   catalog.add(user32_monitors());

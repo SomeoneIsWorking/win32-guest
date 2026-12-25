@@ -6,10 +6,12 @@
 
 #include <cmath>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 namespace win32guest::user {
 namespace {
@@ -303,6 +305,33 @@ void HostWindows::wait() const {
   if (!SDL_WaitEvent(nullptr)) {
     throw std::runtime_error(std::string("wait for host events: ") + SDL_GetError());
   }
+}
+
+std::uint32_t HostWindows::ask(const std::string &title,
+                               const std::string &text,
+                               std::span<const MessageButton> buttons,
+                               std::size_t preferred) const {
+  const std::uint32_t otherwise = buttons[preferred].answer;
+  if (hidden_) {
+    return otherwise;
+  }
+  std::vector<SDL_MessageBoxButtonData> shown;
+  for (const MessageButton &button : buttons) {
+    const SDL_MessageBoxButtonFlags keys =
+        button.answer == otherwise ? SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT : SDL_MessageBoxButtonFlags{0};
+    shown.push_back({.flags = keys, .buttonID = static_cast<int>(button.answer), .text = button.label});
+  }
+  SDL_MessageBoxData box{};
+  box.flags = SDL_MESSAGEBOX_INFORMATION | SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT;
+  box.title = title.c_str();
+  box.message = text.c_str();
+  box.numbuttons = static_cast<int>(shown.size());
+  box.buttons = shown.data();
+  int answer = -1;
+  if (!SDL_ShowMessageBox(&box, &answer)) {
+    lucent::warn("windows", "show a message box: {}", SDL_GetError());
+  }
+  return answer < 0 ? otherwise : static_cast<std::uint32_t>(answer);
 }
 
 void HostWindows::wake() const {

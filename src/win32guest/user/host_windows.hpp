@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <thread>
 #include <vector>
@@ -41,6 +42,12 @@ struct HostInput {
   std::vector<PadChange> pads;
 };
 
+// A button of a message box: what it answers and says.
+struct MessageButton {
+  std::uint32_t answer;
+  const char *label;
+};
+
 // The primary display's size in its own pixels, whatever the desktop's scale; empty without a display.
 std::optional<Point> primary_display_pixels();
 
@@ -69,6 +76,12 @@ public:
   // Full screen at the desktop's own mode, or back to a window of the size last set. A hidden window stays as it is.
   void fill_display(SDL_Window *window, bool fill) const;
   static void retitle(SDL_Window *window, const std::string &title);
+  // Shows a message and waits for the player's answer. Hidden, or on a host that cannot show it, the answer is
+  // `preferred`'s.
+  [[nodiscard]] std::uint32_t ask(const std::string &title,
+                                  const std::string &text,
+                                  std::span<const MessageButton> buttons,
+                                  std::size_t preferred) const;
 
   [[nodiscard]] bool display_pixels() const {
     return display_pixels_;

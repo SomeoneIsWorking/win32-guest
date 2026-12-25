@@ -125,6 +125,7 @@ add_library(win32guest STATIC
   src/win32guest/services/user32_devices.cpp
   src/win32guest/services/user32_hooks.cpp
   src/win32guest/services/user32_input.cpp
+  src/win32guest/services/user32_message_box.cpp
   src/win32guest/services/user32_messages.cpp
   src/win32guest/services/user32_cursor.cpp
   src/win32guest/services/user32_monitors.cpp
